@@ -20,9 +20,9 @@ class ImportBriquettingReport extends Command
         $this->info($startMsg);
         Log::channel('briquetting_import')->info($startMsg);
 
-        $sourcePath = env('MHS_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' 
-            ? 'D:/SERVER/ad-portal/mhs-reports/BR_Reports' 
-            : '/opt/ad-portal/mhs-reports/BR_Reports'
+        $sourcePath = env('MHS_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'
+            ? 'D:/SERVER/ad-portal/mhs-reports/BR_Reports'
+            : base_path('mhs-reports/BR_Reports')
         ));
 
         $storageDestPath = storage_path('app/mhs-reports/BR_Reports');

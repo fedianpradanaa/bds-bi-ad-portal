@@ -43,10 +43,13 @@ class ImportBreakdownReport extends Command
     {
         $this->logInfo('=== START: Breakdown Report Import Job Started ===');
 
-        $sourcePath = env('MHS_BREAKDOWN_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'
-            ? 'D:/GD/ad-portal/mhs-reports/BreakDown'
-            : '/opt/ad-portal/mhs-reports/BreakDown'
-        ));
+        $sourcePath = env(
+            'MHS_BREAKDOWN_SOURCE_PATH',
+            (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'
+                ? 'D:/GD/ad-portal/mhs-reports/BreakDown'
+                : base_path('mhs-reports/BreakDown')
+            )
+        );
 
         $storageDestPath = storage_path('app/mhs-reports/BreakDown');
 
@@ -71,6 +74,9 @@ class ImportBreakdownReport extends Command
             Carbon::now()->format('Y-m-d'),
             Carbon::now()->subDay()->format('Y-m-d'),
         ];
+
+        $this->logInfo('DEBUG Current Date: '.Carbon::now()->format('Y-m-d H:i:s'));
+        $this->logInfo('DEBUG Allowed Dates: '.json_encode($allowedDates));
 
         $this->logInfo('Allowed dates filter for import: '.implode(', ', $allowedDates));
 
