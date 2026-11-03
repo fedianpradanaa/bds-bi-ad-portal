@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\Bds\BreakdownReportService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class BreakdownReportPrintController extends Controller
 {
@@ -14,14 +14,25 @@ class BreakdownReportPrintController extends Controller
     {
         $request->validate([
             'lang' => ['sometimes', 'in:id,en'],
+            'start_date' => ['sometimes', 'date_format:Y-m-d'],
+            'end_date' => ['sometimes', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $request->validate([
+                'end_date' => ['after_or_equal:start_date'],
+            ]);
+        }
 
         $startDate = $request->query('start_date', Carbon::today()->format('Y-m-d'));
         $endDate = $request->query('end_date', Carbon::today()->format('Y-m-d'));
 
         $lang = $request->query('lang', 'id');
 
-        $reports = $service->getReportsByDateRange($startDate, $endDate);
+        $reports = $service->filterReports(
+            $service->getReportsByDateRange($startDate, $endDate),
+            $request->query('search')
+        );
 
         // Ambil nama user yang sedang login (Filament Guard)
         $currentUser = Auth::user();
@@ -32,17 +43,17 @@ class BreakdownReportPrintController extends Controller
         $logoBase64 = '';
         if (file_exists($logoPath)) {
             $logoData = file_get_contents($logoPath);
-            $logoBase64 = 'data:image/png;base64,' . base64_encode($logoData);
+            $logoBase64 = 'data:image/png;base64,'.base64_encode($logoData);
         }
 
         return view('bds.breakdown-report-print', [
-            'reports'        => $reports,
-            'startDate'      => $startDate,
-            'endDate'        => $endDate,
+            'reports' => $reports,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
             'printTimestamp' => Carbon::now()->format('d.m.Y H:i'),
-            'logoBase64'     => $logoBase64,
-            'printedByName'  => $printedByName,
-            'lang'           => $lang,
+            'logoBase64' => $logoBase64,
+            'printedByName' => $printedByName,
+            'lang' => $lang,
         ]);
     }
 }

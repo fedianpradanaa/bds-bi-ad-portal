@@ -39,16 +39,33 @@
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
+        .bds-field-input {
+            width: 100%;
+            min-height: 38px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 8px 10px;
+            background: #ffffff;
+            color: #0f172a;
+            font: inherit;
+            font-size: 13px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
         .bds-field-select:focus {
             border-color: #2563eb;
             box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
         }
 
-        /* Warna dan Efek Tombol disamakan dengan Fetch Latest Data (Ungu/Indigo Filament Action) */
+        .bds-field-input:focus {
+            border-color: #6366f1;
+            outline: 3px solid rgba(99, 102, 241, 0.15);
+        }
+
         .bds-btn-primary {
-            height: 38px;
-            padding: 0 20px;
-            background-color: #6366f1; /* Warna indigo/ungu ala button Fetch Latest Data */
+            min-height: 38px;
+            padding: 8px 14px;
+            background-color: #6366f1;
             color: #ffffff;
             font-weight: 600;
             font-size: 13px;
@@ -57,27 +74,57 @@
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            gap: 7px;
             box-shadow: 0 1px 2px rgba(99, 102, 241, 0.2);
-            transition: background-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+            text-decoration: none;
+            transition: background-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
         }
 
         .bds-btn-primary:hover {
-            background-color: #4f46e5; /* Ungu lebih gelap saat hover */
+            background-color: #4f46e5;
             box-shadow: 0 4px 6px -1px rgba(99, 102, 241, 0.25), 0 2px 4px -1px rgba(99, 102, 241, 0.1);
+            transform: translateY(-1px);
         }
 
-        .bds-btn-primary:active, 
-        .bds-btn-primary:focus {
-            background-color: #4338ca !important;
-            color: #ffffff !important;
+        .bds-btn-primary:active {
+            background-color: #4338ca;
             transform: translateY(1px);
-            outline: none;
         }
 
-        /* Spinner Animation ala Filament */
+        .bds-btn-primary:disabled {
+            cursor: wait;
+            opacity: 0.7;
+            transform: none;
+        }
+
+        .bds-btn-secondary {
+            min-height: 38px;
+            padding: 8px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .bds-btn-secondary:hover {
+            border-color: #94a3b8;
+            background: #f8fafc;
+        }
+
         .bds-spinner {
             animation: bds-spin 1s linear infinite;
+        }
+
+        .bds-field-error {
+            margin-top: 6px;
+            color: #b91c1c;
+            font-size: 12px;
         }
 
         @keyframes bds-spin {
@@ -188,6 +235,22 @@
             color: #64748b;
         }
 
+        .bds-paper-sheet .doc-table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+
+        .bds-paper-sheet .doc-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .bds-btn-primary,
+            .bds-btn-secondary,
+            .bds-paper-sheet .doc-table tbody tr {
+                transition: none;
+            }
+        }
+
         @keyframes bds-shimmer {
             100% { transform: translateX(100%); }
         }
@@ -204,19 +267,40 @@
     <div class="bds-screen-wrapper">
         {{-- Toolbar Filter: Rentang Tanggal & Tombol Show Report --}}
         <div class="bds-toolbar-card">
-            <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
-                <div style="flex: 1; min-width: 200px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; align-items: end;">
+                <div>
                     <label for="tempStartDate" class="bds-field-label">From Date</label>
                     <input type="date" wire:model="tempStartDate" id="tempStartDate" max="{{ date('Y-m-d') }}" class="bds-field-select">
-                </div>
-
-                <div style="flex: 1; min-width: 200px;">
-                    <label for="tempEndDate" class="bds-field-label">To Date</label>
-                    <input type="date" wire:model="tempEndDate" id="tempEndDate" max="{{ date('Y-m-d') }}" class="bds-field-select">
+                    @error('tempStartDate') <div class="bds-field-error">{{ $message }}</div> @enderror
                 </div>
 
                 <div>
-                    <button type="button" wire:click="applyFilter" wire:loading.attr="disabled" class="bds-btn-primary">
+                    <label for="tempEndDate" class="bds-field-label">To Date</label>
+                    <input type="date" wire:model="tempEndDate" id="tempEndDate" max="{{ date('Y-m-d') }}" class="bds-field-select">
+                    @error('tempEndDate') <div class="bds-field-error">{{ $message }}</div> @enderror
+                </div>
+
+                <div>
+                    <label for="tempSearch" class="bds-field-label">Search</label>
+                    <input
+                        type="search"
+                        wire:model="tempSearch"
+                        id="tempSearch"
+                        maxlength="255"
+                        placeholder="Search event, unit, or details"
+                        class="bds-field-input"
+                    >
+                    @error('tempSearch') <div class="bds-field-error">{{ $message }}</div> @enderror
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                    <button
+                        type="button"
+                        wire:click="applyFilter"
+                        wire:loading.attr="disabled"
+                        wire:target="applyFilter"
+                        class="bds-btn-primary"
+                    >
                         {{-- Icon Kaca Pembesar saat Normal --}}
                         <svg wire:loading.remove wire:target="applyFilter" xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -228,8 +312,15 @@
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
 
-                        <span>Show Report</span>
+                        <span wire:loading.remove wire:target="applyFilter">Apply filters</span>
+                        <span wire:loading wire:target="applyFilter">Loading…</span>
                     </button>
+                    <button
+                        type="button"
+                        wire:click="resetFilters"
+                        wire:loading.attr="disabled"
+                        class="bds-btn-secondary"
+                    >Reset</button>
                 </div>
             </div>
         </div>

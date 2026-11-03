@@ -14,14 +14,14 @@ class BdsOutputReportService
      */
     protected function logReport(string $message, array $context = []): void
     {
-        Log::channel('single')->info("[Production Report] " . $message, $context);
-        
+        Log::channel('single')->info('[Production Report] '.$message, $context);
+
         $customLogger = Log::build([
             'driver' => 'single',
             'path' => storage_path('logs/briquetting_report.log'),
         ]);
-        
-        $customLogger->info("[Production Report] " . $message, $context);
+
+        $customLogger->info('[Production Report] '.$message, $context);
     }
 
     public function getAvailableDates(): array
@@ -42,7 +42,8 @@ class BdsOutputReportService
         $availableDates = $this->getAvailableDates();
 
         if (empty($availableDates)) {
-            $this->logReport("Peringatan: Tidak ada available dates yang ditemukan.");
+            $this->logReport('Peringatan: Tidak ada available dates yang ditemukan.');
+
             return null;
         }
 
@@ -51,16 +52,20 @@ class BdsOutputReportService
         switch ($dateFilterMode) {
             case '1_week':
                 $calcStart = Carbon::parse($refDate)->subDays(7)->format('Y-m-d');
+
                 return $this->getAggregatedReportData($calcStart, $refDate, $availableDates);
             case '1_month':
                 $calcStart = Carbon::parse($refDate)->subDays(30)->format('Y-m-d');
+
                 return $this->getAggregatedReportData($calcStart, $refDate, $availableDates);
             case '1_year':
                 $calcStart = Carbon::parse($refDate)->subDays(365)->format('Y-m-d');
+
                 return $this->getAggregatedReportData($calcStart, $refDate, $availableDates);
             case 'all':
                 $earliest = end($availableDates) ?: $refDate;
                 $latest = $availableDates[0] ?? $refDate;
+
                 return $this->getAggregatedReportData($earliest, $latest, $availableDates);
             case 'custom':
             case 'range':
@@ -300,7 +305,7 @@ class BdsOutputReportService
             ->orderBy('start_date', 'asc')
             ->get();
 
-        $this->logReport("Memulai kalkulasi akumulasi total s.d. tanggal {$targetDate}. Jumlah baris data: " . $reports->count());
+        $this->logReport("Memulai kalkulasi akumulasi total s.d. tanggal {$targetDate}. Jumlah baris data: ".$reports->count());
 
         $maxGrams = [
             'press_1' => 0,
@@ -345,7 +350,7 @@ class BdsOutputReportService
 
         $this->logReport("Hasil Akhir Akumulasi Total (s.d. {$targetDate}):", [
             'Press_1' => $totals['press_1'],
-            'Press_2' => $totals['press_2']
+            'Press_2' => $totals['press_2'],
         ]);
 
         return $totals;
@@ -426,6 +431,7 @@ class BdsOutputReportService
     public function durationToSeconds(string $duration): int
     {
         $parts = explode(':', $this->formatDuration($duration));
+
         return ((int) $parts[0] * 3600) + ((int) $parts[1] * 60) + (int) $parts[2];
     }
 

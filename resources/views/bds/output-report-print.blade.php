@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Output Report BDS SC 1000/2 - {{ $selectedDate }}</title>
+    <title>Briquetting Report BDS SC 1000/2 - {{ $selectedDate }}</title>
     
     @include('bds.partials.report-styles')
 

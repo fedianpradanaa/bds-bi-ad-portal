@@ -2,11 +2,11 @@
 
 namespace App\Services\Bds;
 
+use App\Models\Bds\BdsSyncLog;
 use App\Models\Bds\EventRecord1;
 use App\Models\Bds\EventRecord2;
 use App\Models\Bds\EventRecord3;
 use App\Models\Bds\EventRecord4;
-use App\Models\Bds\BdsSyncLog;
 use Carbon\Carbon;
 use Exception;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +23,6 @@ class BdsReportSyncService
             // ?? '/opt/ad-portal/mhs-reports/EventRecord';
             ?? 'D:\\SERVER\\ad-portal\\mhs-reports\\EventRecord';
     }
-
 
     /**
      * Synchronize raw CSV files into clean event_record tables (1:1 mapping)
@@ -111,123 +110,122 @@ class BdsReportSyncService
         }
     }
 
-    
-/**
- * Process all sub-folders (_Event1 to _Event4) inside a date directory
- */
-protected function processDateDirectory(string $dateDir): array
-{
-    $filesProcessed = 0;
-    $insertedCount = 0;
-    $updatedCount = 0;
+    /**
+     * Process all sub-folders (_Event1 to _Event4) inside a date directory
+     */
+    protected function processDateDirectory(string $dateDir): array
+    {
+        $filesProcessed = 0;
+        $insertedCount = 0;
+        $updatedCount = 0;
 
-    $subDirs = File::directories($dateDir);
+        $subDirs = File::directories($dateDir);
 
-    foreach ($subDirs as $subDir) {
-        $subName = basename($subDir);
+        foreach ($subDirs as $subDir) {
+            $subName = basename($subDir);
 
-        $csvFiles = File::glob(
-            $subDir . DIRECTORY_SEPARATOR . '*.csv'
-        );
-
-        foreach ($csvFiles as $file) {
-            $fileHash = md5_file($file);
-
-            if ($fileHash === false) {
-                Log::warning("Gagal menghitung hash file: {$file}");
-                continue;
-            }
-
-            $currentRowCount = $this->countFileRows($file);
-
-            $relativePath = str_replace(
-                $this->baseDir . DIRECTORY_SEPARATOR,
-                '',
-                $file
+            $csvFiles = File::glob(
+                $subDir.DIRECTORY_SEPARATOR.'*.csv'
             );
 
-            $destinationPath = storage_path(
-                'app' . DIRECTORY_SEPARATOR .
-                'mhs-reports' . DIRECTORY_SEPARATOR .
-                'processed' . DIRECTORY_SEPARATOR .
-                $relativePath
-            );
+            foreach ($csvFiles as $file) {
+                $fileHash = md5_file($file);
 
-            // Identifikasi file berdasarkan path yang stabil.
-            $existingRecord = DB::table('bds_processed_files')
-                ->where('file_path', $destinationPath)
-                ->first();
+                if ($fileHash === false) {
+                    Log::warning("Gagal menghitung hash file: {$file}");
 
-            // File tidak berubah: tidak perlu memproses ulang.
-            if (
-                $existingRecord &&
-                $existingRecord->file_hash === $fileHash &&
-                (int) $existingRecord->rows_count === $currentRowCount
-            ) {
-                continue;
-            }
+                    continue;
+                }
 
-            $fileInserted = 0;
-            $fileUpdated = 0;
+                $currentRowCount = $this->countFileRows($file);
 
-            if (preg_match('/_Event1$/i', $subName)) {
-                $res = $this->parseEvent1($file);
-            } elseif (preg_match('/_Event2$/i', $subName)) {
-                $res = $this->parseEvent2($file);
-            } elseif (preg_match('/_Event3$/i', $subName)) {
-                $res = $this->parseEvent3($file);
-            } elseif (preg_match('/_Event4$/i', $subName)) {
-                $res = $this->parseEvent4($file);
-            } else {
-                continue;
-            }
-
-            $fileInserted = $res['inserted'];
-            $fileUpdated = $res['updated'];
-
-            // Salin file terbaru setelah parsing.
-            File::ensureDirectoryExists(dirname($destinationPath));
-
-            if (! File::copy($file, $destinationPath)) {
-                throw new Exception(
-                    "Gagal menyalin file ke: {$destinationPath}"
+                $relativePath = str_replace(
+                    $this->baseDir.DIRECTORY_SEPARATOR,
+                    '',
+                    $file
                 );
+
+                $destinationPath = storage_path(
+                    'app'.DIRECTORY_SEPARATOR.
+                    'mhs-reports'.DIRECTORY_SEPARATOR.
+                    'processed'.DIRECTORY_SEPARATOR.
+                    $relativePath
+                );
+
+                // Identifikasi file berdasarkan path yang stabil.
+                $existingRecord = DB::table('bds_processed_files')
+                    ->where('file_path', $destinationPath)
+                    ->first();
+
+                // File tidak berubah: tidak perlu memproses ulang.
+                if (
+                    $existingRecord &&
+                    $existingRecord->file_hash === $fileHash &&
+                    (int) $existingRecord->rows_count === $currentRowCount
+                ) {
+                    continue;
+                }
+
+                $fileInserted = 0;
+                $fileUpdated = 0;
+
+                if (preg_match('/_Event1$/i', $subName)) {
+                    $res = $this->parseEvent1($file);
+                } elseif (preg_match('/_Event2$/i', $subName)) {
+                    $res = $this->parseEvent2($file);
+                } elseif (preg_match('/_Event3$/i', $subName)) {
+                    $res = $this->parseEvent3($file);
+                } elseif (preg_match('/_Event4$/i', $subName)) {
+                    $res = $this->parseEvent4($file);
+                } else {
+                    continue;
+                }
+
+                $fileInserted = $res['inserted'];
+                $fileUpdated = $res['updated'];
+
+                // Salin file terbaru setelah parsing.
+                File::ensureDirectoryExists(dirname($destinationPath));
+
+                if (! File::copy($file, $destinationPath)) {
+                    throw new Exception(
+                        "Gagal menyalin file ke: {$destinationPath}"
+                    );
+                }
+
+                // Simpan jumlah baris aktual file, bukan jumlah perubahan DB.
+                $now = now();
+
+                DB::table('bds_processed_files')->updateOrInsert(
+                    [
+                        'file_path' => $destinationPath,
+                    ],
+                    [
+                        'file_hash' => $fileHash,
+                        'rows_count' => $currentRowCount,
+                        'file_mtime' => date(
+                            'Y-m-d H:i:s',
+                            filemtime($destinationPath)
+                        ),
+                        'created_at' => $existingRecord
+                            ? $existingRecord->created_at
+                            : $now,
+                        'updated_at' => $now,
+                    ]
+                );
+
+                $insertedCount += $fileInserted;
+                $updatedCount += $fileUpdated;
+                $filesProcessed++;
             }
-
-            // Simpan jumlah baris aktual file, bukan jumlah perubahan DB.
-            $now = now();
-
-            DB::table('bds_processed_files')->updateOrInsert(
-                [
-                    'file_path' => $destinationPath,
-                ],
-                [
-                    'file_hash' => $fileHash,
-                    'rows_count' => $currentRowCount,
-                    'file_mtime' => date(
-                        'Y-m-d H:i:s',
-                        filemtime($destinationPath)
-                    ),
-                    'created_at' => $existingRecord
-                        ? $existingRecord->created_at
-                        : $now,
-                    'updated_at' => $now,
-                ]
-            );
-
-            $insertedCount += $fileInserted;
-            $updatedCount += $fileUpdated;
-            $filesProcessed++;
         }
+
+        return [
+            'files' => $filesProcessed,
+            'inserted' => $insertedCount,
+            'updated' => $updatedCount,
+        ];
     }
-
-    return [
-        'files' => $filesProcessed,
-        'inserted' => $insertedCount,
-        'updated' => $updatedCount,
-    ];
-}
-
 
     /**
      * Helper untuk menghitung jumlah baris valid di dalam file CSV
@@ -235,11 +233,14 @@ protected function processDateDirectory(string $dateDir): array
     protected function countFileRows(string $filePath): int
     {
         $handle = fopen($filePath, 'r');
-        if (! $handle) return 0;
-        
+        if (! $handle) {
+            return 0;
+        }
+
         $header = fgetcsv($handle);
         if (! $header) {
             fclose($handle);
+
             return 0;
         }
 
@@ -250,6 +251,7 @@ protected function processDateDirectory(string $dateDir): array
             }
         }
         fclose($handle);
+
         return $count;
     }
 
@@ -270,6 +272,7 @@ protected function processDateDirectory(string $dateDir): array
         $header = fgetcsv($handle); // Skip header
         if (! $header) {
             fclose($handle);
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
@@ -284,24 +287,24 @@ protected function processDateDirectory(string $dateDir): array
             try {
                 $record = EventRecord1::updateOrCreate(
                     [
-                        'timestamp'      => trim($row[0] ?? null),
-                        'transport_id'   => trim($row[2] ?? null),
-                        'batch_number'   => trim($row[11] ?? null),
-                        'tray_id'        => trim($row[12] ?? null),
-                        'pallet_id'      => trim($row[13] ?? null),
+                        'timestamp' => trim($row[0] ?? null),
+                        'transport_id' => trim($row[2] ?? null),
+                        'batch_number' => trim($row[11] ?? null),
+                        'tray_id' => trim($row[12] ?? null),
+                        'pallet_id' => trim($row[13] ?? null),
                     ],
                     [
-                        'position'        => trim($row[1] ?? null),
+                        'position' => trim($row[1] ?? null),
                         'source_location' => trim($row[3] ?? null),
                         'target_location' => trim($row[4] ?? null),
-                        'transport_mode'  => trim($row[5] ?? null),
-                        'category'        => trim($row[6] ?? null),
-                        'denomination'    => trim($row[7] ?? null),
-                        'emission'        => trim($row[8] ?? null),
-                        'item_number'     => trim($row[9] ?? null),
-                        'quantity'        => trim($row[10] ?? null),
-                        'weight'          => trim($row[14] ?? null),
-                        'source_client'   => trim($row[15] ?? null),
+                        'transport_mode' => trim($row[5] ?? null),
+                        'category' => trim($row[6] ?? null),
+                        'denomination' => trim($row[7] ?? null),
+                        'emission' => trim($row[8] ?? null),
+                        'item_number' => trim($row[9] ?? null),
+                        'quantity' => trim($row[10] ?? null),
+                        'weight' => trim($row[14] ?? null),
+                        'source_client' => trim($row[15] ?? null),
                     ]
                 );
 
@@ -311,11 +314,12 @@ protected function processDateDirectory(string $dateDir): array
                     $updatedCount++;
                 }
             } catch (Exception $e) {
-                Log::error("Gagal simpan updateOrCreate Event 1 pada baris timestamp {$row[0]}: " . $e->getMessage());
+                Log::error("Gagal simpan updateOrCreate Event 1 pada baris timestamp {$row[0]}: ".$e->getMessage());
             }
         }
 
         fclose($handle);
+
         return ['inserted' => $insertedCount, 'updated' => $updatedCount];
     }
 
@@ -336,6 +340,7 @@ protected function processDateDirectory(string $dateDir): array
         $header = fgetcsv($handle); // Skip header
         if (! $header) {
             fclose($handle);
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
@@ -350,24 +355,24 @@ protected function processDateDirectory(string $dateDir): array
             try {
                 $record = EventRecord2::updateOrCreate(
                     [
-                        'timestamp'      => trim($row[0] ?? null),
-                        'transport_id'   => trim($row[2] ?? null),
-                        'batch_number'   => trim($row[11] ?? null),
-                        'tray_id'        => trim($row[12] ?? null),
-                        'pallet_id'      => trim($row[13] ?? null),
+                        'timestamp' => trim($row[0] ?? null),
+                        'transport_id' => trim($row[2] ?? null),
+                        'batch_number' => trim($row[11] ?? null),
+                        'tray_id' => trim($row[12] ?? null),
+                        'pallet_id' => trim($row[13] ?? null),
                     ],
                     [
-                        'position'        => trim($row[1] ?? null),
+                        'position' => trim($row[1] ?? null),
                         'source_location' => trim($row[3] ?? null),
                         'target_location' => trim($row[4] ?? null),
-                        'transport_mode'  => trim($row[5] ?? null),
-                        'category'        => trim($row[6] ?? null),
-                        'denomination'    => trim($row[7] ?? null),
-                        'emission'        => trim($row[8] ?? null),
-                        'item_number'     => trim($row[9] ?? null),
-                        'quantity'        => trim($row[10] ?? null),
-                        'weight'          => trim($row[14] ?? null),
-                        'source_client'   => trim($row[15] ?? null),
+                        'transport_mode' => trim($row[5] ?? null),
+                        'category' => trim($row[6] ?? null),
+                        'denomination' => trim($row[7] ?? null),
+                        'emission' => trim($row[8] ?? null),
+                        'item_number' => trim($row[9] ?? null),
+                        'quantity' => trim($row[10] ?? null),
+                        'weight' => trim($row[14] ?? null),
+                        'source_client' => trim($row[15] ?? null),
                     ]
                 );
 
@@ -377,11 +382,12 @@ protected function processDateDirectory(string $dateDir): array
                     $updatedCount++;
                 }
             } catch (Exception $e) {
-                Log::error("Gagal simpan updateOrCreate Event 2 pada baris timestamp {$row[0]}: " . $e->getMessage());
+                Log::error("Gagal simpan updateOrCreate Event 2 pada baris timestamp {$row[0]}: ".$e->getMessage());
             }
         }
 
         fclose($handle);
+
         return ['inserted' => $insertedCount, 'updated' => $updatedCount];
     }
 
@@ -392,12 +398,14 @@ protected function processDateDirectory(string $dateDir): array
     {
         if (! file_exists($filePath)) {
             Log::warning("Event 3 File tidak ditemukan: {$filePath}");
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
         $handle = fopen($filePath, 'r');
         if (! $handle) {
             Log::warning("Gagal membuka file Event 3: {$filePath}");
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
@@ -405,6 +413,7 @@ protected function processDateDirectory(string $dateDir): array
         if (! $header) {
             Log::warning("Header Event 3 kosong atau gagal dibaca: {$filePath}");
             fclose($handle);
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
@@ -419,25 +428,25 @@ protected function processDateDirectory(string $dateDir): array
             try {
                 $record = EventRecord3::updateOrCreate(
                     [
-                        'timestamp'     => trim($row[0] ?? null),
-                        'batch_number'  => trim($row[3] ?? null),
-                        'hu_id'         => trim($row[6] ?? null),
+                        'timestamp' => trim($row[0] ?? null),
+                        'batch_number' => trim($row[3] ?? null),
+                        'hu_id' => trim($row[6] ?? null),
                     ],
                     [
-                        'sender'          => trim($row[1] ?? null),
-                        'receiver'        => trim($row[2] ?? null),
-                        'master_hu_id'    => trim($row[4] ?? null),
-                        'master_hu_type'  => trim($row[5] ?? null),
-                        'hu_type'         => trim($row[7] ?? null),
-                        'transport_mode'  => trim($row[8] ?? null),
-                        'weight'          => trim($row[9] ?? null),
-                        'item_number'     => trim($row[10] ?? null),
-                        'quantity'        => isset($row[11]) ? trim($row[11]) : null,
-                        'first_operator'  => trim($row[12] ?? null),
+                        'sender' => trim($row[1] ?? null),
+                        'receiver' => trim($row[2] ?? null),
+                        'master_hu_id' => trim($row[4] ?? null),
+                        'master_hu_type' => trim($row[5] ?? null),
+                        'hu_type' => trim($row[7] ?? null),
+                        'transport_mode' => trim($row[8] ?? null),
+                        'weight' => trim($row[9] ?? null),
+                        'item_number' => trim($row[10] ?? null),
+                        'quantity' => isset($row[11]) ? trim($row[11]) : null,
+                        'first_operator' => trim($row[12] ?? null),
                         'second_operator' => trim($row[13] ?? null),
-                        'third_operator'  => trim($row[14] ?? null),
-                        'teamleader'      => trim($row[15] ?? null),
-                        'shift_name'      => trim($row[16] ?? null),
+                        'third_operator' => trim($row[14] ?? null),
+                        'teamleader' => trim($row[15] ?? null),
+                        'shift_name' => trim($row[16] ?? null),
                     ]
                 );
 
@@ -447,11 +456,12 @@ protected function processDateDirectory(string $dateDir): array
                     $updatedCount++;
                 }
             } catch (Exception $e) {
-                Log::error("Gagal simpan updateOrCreate Event 3 pada baris timestamp {$row[0]}: " . $e->getMessage());
+                Log::error("Gagal simpan updateOrCreate Event 3 pada baris timestamp {$row[0]}: ".$e->getMessage());
             }
         }
 
         fclose($handle);
+
         return ['inserted' => $insertedCount, 'updated' => $updatedCount];
     }
 
@@ -472,6 +482,7 @@ protected function processDateDirectory(string $dateDir): array
         $header = fgetcsv($handle); // Skip header
         if (! $header) {
             fclose($handle);
+
             return ['inserted' => 0, 'updated' => 0];
         }
 
@@ -489,9 +500,9 @@ protected function processDateDirectory(string $dateDir): array
                         'timestamp' => trim($row[0] ?? null),
                     ],
                     [
-                        'shredder'       => trim($row[1] ?? null),
-                        'idle_state'     => trim($row[2] ?? null),
-                        'time'           => trim($row[3] ?? null),
+                        'shredder' => trim($row[1] ?? null),
+                        'idle_state' => trim($row[2] ?? null),
+                        'time' => trim($row[3] ?? null),
                         'shredder_event' => trim($row[4] ?? null),
                     ]
                 );
@@ -502,11 +513,12 @@ protected function processDateDirectory(string $dateDir): array
                     $updatedCount++;
                 }
             } catch (Exception $e) {
-                Log::error("Gagal simpan updateOrCreate Event 4 pada baris timestamp {$row[0]}: " . $e->getMessage());
+                Log::error("Gagal simpan updateOrCreate Event 4 pada baris timestamp {$row[0]}: ".$e->getMessage());
             }
         }
 
         fclose($handle);
+
         return ['inserted' => $insertedCount, 'updated' => $updatedCount];
     }
 
@@ -523,12 +535,12 @@ protected function processDateDirectory(string $dateDir): array
     ): void {
         try {
             BdsSyncLog::create([
-                'source_type'     => $sourceType,
+                'source_type' => $sourceType,
                 'files_processed' => $filesProcessed,
-                'rows_inserted'   => $rowsInserted,
-                'status'          => $status,
-                'message'         => $message,
-                'triggered_by'    => $triggeredBy,
+                'rows_inserted' => $rowsInserted,
+                'status' => $status,
+                'message' => $message,
+                'triggered_by' => $triggeredBy,
             ]);
         } catch (Exception $e) {
             Log::error('Gagal menulis log sinkronisasi BDS: '.$e->getMessage());

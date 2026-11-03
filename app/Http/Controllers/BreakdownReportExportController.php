@@ -13,18 +13,26 @@ class BreakdownReportExportController extends Controller
         Request $request,
         BreakdownReportService $service,
         BreakdownReportXlsxExporter $exporter,
-    ): BinaryFileResponse
-    {
+    ): BinaryFileResponse {
         $request->validate([
             'lang' => ['sometimes', 'in:id,en'],
             'start_date' => ['nullable', 'date_format:Y-m-d'],
             'end_date' => ['nullable', 'date_format:Y-m-d'],
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $request->validate([
+                'end_date' => ['after_or_equal:start_date'],
+            ]);
+        }
 
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
         $lang = $request->query('lang', 'id');
-        $reports = $service->getReportsByDateRange($startDate, $endDate);
+        $reports = $service->filterReports(
+            $service->getReportsByDateRange($startDate, $endDate),
+            $request->query('search')
+        );
 
         return $exporter->download($reports, $lang, $startDate, $endDate);
     }

@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Auth;
 
 class Dashboard extends BaseDashboard
 {
+    public static function canAccess(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && ! $user->isTechnician();
+    }
+
     /**
      * @return array<class-string<Widget> | WidgetConfiguration>
      */

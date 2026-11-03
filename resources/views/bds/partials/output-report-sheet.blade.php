@@ -37,7 +37,7 @@
         {{-- Eckelmann Output Report Original Section --}}
         <div class="eckelmann-container">
             <div class="eckelmann-header-title">
-                <h3>Output report</h3>
+                <h3>Briquetting report</h3>
             </div>
 
             <div class="eckelmann-timeframe-row">
@@ -51,10 +51,6 @@
 
             {{-- Metadata Grid --}}
             <div>
-                <div class="eckelmann-meta-row">
-                    <div class="eckelmann-meta-label">System ID:</div>
-                    <div>{{ $reportData['system_id'] }}</div>
-                </div>
                 <div class="eckelmann-meta-row">
                     <div class="eckelmann-meta-label">Press started:</div>
                     <div>{{ $reportData['press_started'] }}</div>
@@ -75,10 +71,10 @@
 
             <hr class="eckelmann-divider-black">
 
-            <div class="eckelmann-total-header">
-                Output Harian ({{ $reportData['raw_date'] ?? $selectedDate ?? '' }})
+            <div class="eckelmann-total-header" style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #000; padding-bottom: 5px;">
+                <span>Daily Output</span>
+                <span style="font-size: 11px; font-weight: 400;">{{ $reportData['raw_date'] ?? $selectedDate ?? '' }}</span>
             </div>
-            <hr class="eckelmann-divider-black">
 
             @foreach ([1, 2] as $pressNumber)
                 @php
@@ -106,10 +102,12 @@
                 </div>
             @endforeach
 
-            <div class="eckelmann-total-header">
-                Akumulasi Output (sampai {{ $reportData['raw_date'] ?? $selectedDate ?? '' }})
+            <hr class="eckelmann-divider-black" style="margin: 4px 0 10px;">
+
+            <div class="eckelmann-total-header" style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #000; padding-bottom: 5px;">
+                <span>Cumulative Output</span>
+                <span style="font-size: 11px; font-weight: 400;">Sampai {{ $reportData['raw_date'] ?? $selectedDate ?? '' }}</span>
             </div>
-            <hr class="eckelmann-divider-black">
 
             @foreach ([1, 2] as $pressNumber)
                 @php
@@ -139,8 +137,7 @@
             <hr class="eckelmann-divider-black">
 
             <div class="eckelmann-subfooter-line">
-                <div>{{ $reportData['timeframe_display'] }}</div>
-                <div>System ID :  {{ $reportData['system_id'] }}</div>
+                <div>{{ $reportData['raw_date'] ?? $selectedDate ?? '' }}</div>
                 <div>Page 1 / 1</div>
             </div>
 

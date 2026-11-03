@@ -55,7 +55,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->role === 'technician' || $this->hasRole('technician');
     }
-    
+
     public function isSuperAdmin(): bool
     {
         if (in_array($this->role, ['operator', 'technician', 'unauthorized', 'requester'])) {
@@ -82,6 +82,7 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        return ((bool) $this->is_admin || $this->role === 'admin') && $this->hasRole(['super_admin', 'admin']);
+        return $this->role === 'admin'
+            || (((bool) $this->is_admin || $this->hasRole('admin')) && $this->hasRole(['super_admin', 'admin']));
     }
 }

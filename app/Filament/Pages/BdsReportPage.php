@@ -6,6 +6,7 @@ use App\Models\Bds\EventRecord3;
 use App\Models\User;
 use App\Services\Bds\BdsReportDataService;
 use App\Services\Bds\BdsReportSyncService;
+use App\Services\Bds\BreakdownReportService;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -91,7 +92,8 @@ class BdsReportPage extends Page
 
     public function getBreakdownReportsProperty(): Collection
     {
-        $service = app(\App\Services\Bds\BreakdownReportService::class);
+        $service = app(BreakdownReportService::class);
+
         return $service->getReportsByDateRange($this->startDate, $this->endDate);
     }
 
@@ -101,7 +103,7 @@ class BdsReportPage extends Page
     protected function getReportServiceData(): array
     {
         $service = app(BdsReportDataService::class);
-        
+
         return $service->getReportData(
             date: $this->selectedDate,
             batchId: $this->selectedBatch,
@@ -156,7 +158,7 @@ class BdsReportPage extends Page
         ];
     }
 
-public function getReport7GroupsProperty(): Collection
+    public function getReport7GroupsProperty(): Collection
     {
         $data = $this->getReportServiceData();
         $rows = $data['report7'] ?? [];
@@ -169,6 +171,7 @@ public function getReport7GroupsProperty(): Collection
                 if (is_object($data)) {
                     return $data->{$key} ?? $default;
                 }
+
                 return $default;
             };
 
@@ -180,7 +183,7 @@ public function getReport7GroupsProperty(): Collection
 
                 if (is_string($weight)) {
                     $weight = str_ireplace([' Kg', 'kg'], '', $weight);
-                    
+
                     // Konversi format Indonesia (titik = ribuan, koma = desimal) ke float standar PHP
                     if (str_contains($weight, '.') && str_contains($weight, ',')) {
                         $weight = str_replace('.', '', $weight); // Hapus titik ribuan
@@ -203,7 +206,7 @@ public function getReport7GroupsProperty(): Collection
                 $get($row, 'idle', '00:00:00')
             );
 
-            if (!is_string($idle) || trim($idle) === '' || $idle === '-') {
+            if (! is_string($idle) || trim($idle) === '' || $idle === '-') {
                 $idle = '00:00:00';
             }
 
@@ -243,12 +246,31 @@ public function getReport7GroupsProperty(): Collection
     }
 
     // Properti pendukung agar langsung terhubung dengan data Service
-    public function getBatchesProperty(): Collection { return $this->getReportServiceData()['batches'] ?? collect(); }
-    public function getBatchItemGroupsProperty(): Collection { return $this->getReportServiceData()['batchItemGroups'] ?? collect(); }
-    public function getTransferPalletRecordsProperty(): Collection { return $this->getReportServiceData()['transferPalletRecords'] ?? collect(); }
-    public function getRoboticArmPalletRecordsProperty(): Collection { return collect($this->getReportServiceData()['report4']['rows'] ?? [])->map(fn ($row) => (object) $row); }
-    public function getDepalletizerTrayRecordsProperty(): Collection { return $this->getReportServiceData()['depalletizerTrayRecords'] ?? collect(); }
-    
+    public function getBatchesProperty(): Collection
+    {
+        return $this->getReportServiceData()['batches'] ?? collect();
+    }
+
+    public function getBatchItemGroupsProperty(): Collection
+    {
+        return $this->getReportServiceData()['batchItemGroups'] ?? collect();
+    }
+
+    public function getTransferPalletRecordsProperty(): Collection
+    {
+        return $this->getReportServiceData()['transferPalletRecords'] ?? collect();
+    }
+
+    public function getRoboticArmPalletRecordsProperty(): Collection
+    {
+        return collect($this->getReportServiceData()['report4']['rows'] ?? [])->map(fn ($row) => (object) $row);
+    }
+
+    public function getDepalletizerTrayRecordsProperty(): Collection
+    {
+        return $this->getReportServiceData()['depalletizerTrayRecords'] ?? collect();
+    }
+
     public function getFeederTrayRecordsProperty(): Collection
     {
         $data = $this->getReportServiceData();
@@ -256,22 +278,21 @@ public function getReport7GroupsProperty(): Collection
         $rows = $data['report6']['rows'] ?? [];
 
         return collect($rows)->map(fn (array $row) => (object) [
-            'batch_id'          => $row['noBatch'] ?? '',
-            'pallet_id'         => $row['palletId'] ?? '',
+            'batch_id' => $row['noBatch'] ?? '',
+            'pallet_id' => $row['palletId'] ?? '',
             'feeder_start_time' => $row['mulai'] ?? null,
-            'feeder_end_time'   => $row['selesai'] ?? null,
-            'transport_id'      => $row['transportId'] ?? '',
-            'tray_id'           => $row['trayId'] ?? '',
-            'item_code'         => $row['item'] ?? '',
-            'transport_mode'    => $row['mode'] ?? '',
-            'trayKantong'       => $row['trayKantong'] ?? '0 Kg',
-            'sejumlah'          => $row['sejumlah'] ?? '',
-            'durasi'             => $row['durasi'] ?? '00:00:00',
-            'throughput'         => $row['throughput'] ?? '0.00 Kantong/J',
+            'feeder_end_time' => $row['selesai'] ?? null,
+            'transport_id' => $row['transportId'] ?? '',
+            'tray_id' => $row['trayId'] ?? '',
+            'item_code' => $row['item'] ?? '',
+            'transport_mode' => $row['mode'] ?? '',
+            'trayKantong' => $row['trayKantong'] ?? '0 Kg',
+            'sejumlah' => $row['sejumlah'] ?? '',
+            'durasi' => $row['durasi'] ?? '00:00:00',
+            'throughput' => $row['throughput'] ?? '0.00 Kantong/J',
         ]);
     }
 
-    
     public function getFeederTrayJumlahProperty(): array
     {
         return $this->getReportServiceData()['report6']['jumlah'] ?? [];
@@ -283,13 +304,30 @@ public function getReport7GroupsProperty(): Collection
             ->map(fn ($row) => (array) $row);
     }
 
-    public function getCertificateDenominationsProperty(): Collection { return $this->getReportServiceData()['certificateDenominations'] ?? collect(); }
+    public function getCertificateDenominationsProperty(): Collection
+    {
+        return $this->getReportServiceData()['certificateDenominations'] ?? collect();
+    }
 
-    public function getFormattedDateDotProperty(): string { return $this->getReportServiceData()['formattedDateDot'] ?? date('d.m.Y'); }
-    public function getFormattedDateSlashProperty(): string { return $this->getReportServiceData()['formattedDateSlash'] ?? date('d/m/Y'); }
+    public function getFormattedDateDotProperty(): string
+    {
+        return $this->getReportServiceData()['formattedDateDot'] ?? date('d.m.Y');
+    }
 
-    public function getSupervisorsProperty(): Collection { return User::where('role', 'supervisor')->orderBy('name')->get(); }
-    public function getTeamLeadersProperty(): Collection { return User::where('is_team_leader', true)->orWhere('role', 'operator')->orderBy('name')->get(); }
+    public function getFormattedDateSlashProperty(): string
+    {
+        return $this->getReportServiceData()['formattedDateSlash'] ?? date('d/m/Y');
+    }
+
+    public function getSupervisorsProperty(): Collection
+    {
+        return User::where('role', 'supervisor')->orderBy('name')->get();
+    }
+
+    public function getTeamLeadersProperty(): Collection
+    {
+        return User::where('is_team_leader', true)->orWhere('role', 'operator')->orderBy('name')->get();
+    }
 
     public function autoSelectSupervisor(): void
     {

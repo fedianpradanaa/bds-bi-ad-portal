@@ -38,9 +38,9 @@ class BreakdownReportXlsxExporter
             ],
             [
                 ($isIndonesian ? 'Periode: ' : 'Period: ')
-                    . ($startDate ?? '-')
-                    . ($isIndonesian ? ' s.d. ' : ' to ')
-                    . ($endDate ?? '-'),
+                    .($startDate ?? '-')
+                    .($isIndonesian ? ' s.d. ' : ' to ')
+                    .($endDate ?? '-'),
                 '',
                 '',
                 '',
@@ -91,7 +91,7 @@ class BreakdownReportXlsxExporter
                 (string) ($report->date ?? ''),
                 $report->event_start ? date('H:i:s', strtotime($report->event_start)) : '-',
                 (string) ($report->duration ?? ''),
-                $unitName . ' (' . $eventLabel . ': ' . ($report->event_number ?? '-') . ')',
+                $unitName.' ('.$eventLabel.': '.($report->event_number ?? '-').')',
                 (string) ($parsed['details'] ?? '-'),
                 (string) ($parsed['follow_up'] ?? '-'),
             ];
@@ -157,13 +157,13 @@ class BreakdownReportXlsxExporter
                 $nameLength = strlen($name);
                 $contentsLength = strlen($contents);
                 $checksum = crc32($contents);
-                $localHeader = pack('VvvvvvVVVvv', 0x04034b50, 20, 0, 0, $dosTime, $dosDate, $checksum, $contentsLength, $contentsLength, $nameLength, 0);
+                $localHeader = pack('VvvvvvVVVvv', 0x04034B50, 20, 0, 0, $dosTime, $dosDate, $checksum, $contentsLength, $contentsLength, $nameLength, 0);
 
-                $this->writeAll($stream, $localHeader . $name . $contents);
+                $this->writeAll($stream, $localHeader.$name.$contents);
 
                 $centralDirectory .= pack(
                     'VvvvvvvVVVvvvvvVV',
-                    0x02014b50,
+                    0x02014B50,
                     20,
                     20,
                     0,
@@ -180,7 +180,7 @@ class BreakdownReportXlsxExporter
                     0,
                     0,
                     $offset,
-                ) . $name;
+                ).$name;
 
                 $offset += strlen($localHeader) + $nameLength + $contentsLength;
             }
@@ -189,7 +189,7 @@ class BreakdownReportXlsxExporter
             $this->writeAll($stream, $centralDirectory);
             $this->writeAll($stream, pack(
                 'VvvvvVVv',
-                0x06054b50,
+                0x06054B50,
                 0,
                 0,
                 count($files),
@@ -239,60 +239,60 @@ class BreakdownReportXlsxExporter
             $cellXml = [];
 
             foreach ($cells as $columnIndex => $value) {
-                $cellReference = chr(65 + $columnIndex) . ($rowIndex + 1);
+                $cellReference = chr(65 + $columnIndex).($rowIndex + 1);
                 $safeValue = htmlspecialchars(
                     preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value) ?? '',
                     ENT_XML1 | ENT_QUOTES | ENT_SUBSTITUTE,
                     'UTF-8',
                 );
 
-                $cellXml[] = '<c r="' . $cellReference . '" t="inlineStr"><is><t xml:space="preserve">'
-                    . $safeValue
-                    . '</t></is></c>';
+                $cellXml[] = '<c r="'.$cellReference.'" t="inlineStr"><is><t xml:space="preserve">'
+                    .$safeValue
+                    .'</t></is></c>';
             }
 
-            $xmlRows[] = '<row r="' . ($rowIndex + 1) . '">' . implode('', $cellXml) . '</row>';
+            $xmlRows[] = '<row r="'.($rowIndex + 1).'">'.implode('', $cellXml).'</row>';
         }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            . '<sheetData>' . implode('', $xmlRows) . '</sheetData>'
-            . '</worksheet>';
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetData>'.implode('', $xmlRows).'</sheetData>'
+            .'</worksheet>';
     }
 
     private function contentTypesXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>'
-            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-            . '</Types>';
+            .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            .'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            .'</Types>';
     }
 
     private function rootRelationshipsXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-            . '</Relationships>';
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            .'</Relationships>';
     }
 
     private function workbookXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-            . 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<sheets><sheet name="Breakdown Report" sheetId="1" r:id="rId1"/></sheets>'
-            . '</workbook>';
+            .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
+            .'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            .'<sheets><sheet name="Breakdown Report" sheetId="1" r:id="rId1"/></sheets>'
+            .'</workbook>';
     }
 
     private function workbookRelationshipsXml(): string
     {
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-            . '</Relationships>';
+            .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            .'</Relationships>';
     }
 }

@@ -53,7 +53,10 @@ class OutputReportPage extends Page
             return false;
         }
 
-        return $user->isOperator() || $user->isSupervisor() || $user->isAdmin();
+        return $user->isOperator()
+            || $user->isSupervisor()
+            || $user->isAdmin()
+            || $user->isSuperAdmin();
     }
 
     public function mount(BdsOutputReportService $service): void

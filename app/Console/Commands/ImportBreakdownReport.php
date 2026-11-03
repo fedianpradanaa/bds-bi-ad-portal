@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
-use App\Models\BreakdownReport;
 use App\Models\BdsProcessedFile;
+use App\Models\BreakdownReport;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -43,8 +43,8 @@ class ImportBreakdownReport extends Command
     {
         $this->logInfo('=== START: Breakdown Report Import Job Started ===');
 
-        $sourcePath = env('MHS_BREAKDOWN_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' 
-            ? 'D:/GD/ad-portal/mhs-reports/BreakDown' 
+        $sourcePath = env('MHS_BREAKDOWN_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN'
+            ? 'D:/GD/ad-portal/mhs-reports/BreakDown'
             : '/opt/ad-portal/mhs-reports/BreakDown'
         ));
 
@@ -52,8 +52,9 @@ class ImportBreakdownReport extends Command
 
         $this->logInfo("Checking source directory: {$sourcePath}");
 
-        if (!File::exists($sourcePath)) {
+        if (! File::exists($sourcePath)) {
             $this->logError("CRITICAL: Source directory not found: {$sourcePath}");
+
             return self::FAILURE;
         }
 
@@ -71,7 +72,7 @@ class ImportBreakdownReport extends Command
             Carbon::now()->subDay()->format('Y-m-d'),
         ];
 
-        $this->logInfo("Allowed dates filter for import: " . implode(', ', $allowedDates));
+        $this->logInfo('Allowed dates filter for import: '.implode(', ', $allowedDates));
 
         foreach ($files as $file) {
             if (strtolower($file->getExtension()) !== 'csv') {
@@ -88,13 +89,15 @@ class ImportBreakdownReport extends Command
                 try {
                     $fileDate = $this->extractReportDate($fileName);
                 } catch (Throwable $e) {
-                    $this->logError("Skipping file due to filename format error: {$fileName} - " . $e->getMessage());
+                    $this->logError("Skipping file due to filename format error: {$fileName} - ".$e->getMessage());
+
                     continue;
                 }
 
                 // Cek filter tanggal
-                if (!in_array($fileDate, $allowedDates)) {
+                if (! in_array($fileDate, $allowedDates)) {
                     $this->logInfo("Skipping {$fileName}: Extracted date [{$fileDate}] is not within allowed dates.");
+
                     continue;
                 }
 
@@ -109,7 +112,7 @@ class ImportBreakdownReport extends Command
                 $isNew = false;
                 $isChanged = false;
 
-                if (!$loggedFile) {
+                if (! $loggedFile) {
                     $isNew = true;
                 } else {
                     $loggedMtimeTimestamp = $loggedFile->file_mtime ? Carbon::parse($loggedFile->file_mtime)->timestamp : 0;
@@ -119,18 +122,19 @@ class ImportBreakdownReport extends Command
                     }
                 }
 
-                $destinationPath = $storageDestPath . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
+                $destinationPath = $storageDestPath.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
                 $destinationDirectory = dirname($destinationPath);
 
-                if (!$isNew && !$isChanged) {
-                    if (!File::exists($destinationPath)) {
-                        if (!File::exists($destinationDirectory)) {
+                if (! $isNew && ! $isChanged) {
+                    if (! File::exists($destinationPath)) {
+                        if (! File::exists($destinationDirectory)) {
                             File::makeDirectory($destinationDirectory, 0755, true);
                         }
                         File::copy($filePath, $destinationPath);
                     }
                     $this->logInfo("Skipped (No changes): {$relativePath}");
                     $skippedCount++;
+
                     continue;
                 }
 
@@ -154,31 +158,31 @@ class ImportBreakdownReport extends Command
                     ];
                 }
 
-                DB::transaction(function () use ($relativePath, $records) {
-                    // Tidak perlu delete() manual lagi. 
+                DB::transaction(function () use ($records) {
+                    // Tidak perlu delete() manual lagi.
                     // Upsert akan otomatis meng-update baris yang sudah ada berdasarkan unique key,
                     // dan memasukkan baris baru (termasuk baris yang bertambah seiring berjalannya hari).
-                    
+
                     foreach (array_chunk($records, 500) as $chunk) {
                         BreakdownReport::upsert(
                             $chunk,
                             ['source_file', 'unique_id'], // Kunci unik gabungan
                             [
-                                'date', 
-                                'event_start', 
-                                'event_unit', 
-                                'event_number', 
-                                'event_stop', 
-                                'duration', 
-                                'eng_description', 
-                                'ind_description', 
-                                'updated_at'
+                                'date',
+                                'event_start',
+                                'event_unit',
+                                'event_number',
+                                'event_stop',
+                                'duration',
+                                'eng_description',
+                                'ind_description',
+                                'updated_at',
                             ] // Kolom yang akan diperbarui jika ada baris dengan unique_id yang sama
                         );
                     }
                 });
 
-                if (!File::exists($destinationDirectory)) {
+                if (! File::exists($destinationDirectory)) {
                     File::makeDirectory($destinationDirectory, 0755, true);
                 }
                 File::copy($filePath, $destinationPath);
@@ -196,7 +200,7 @@ class ImportBreakdownReport extends Command
                 );
 
                 if ($isNew) {
-                    $this->logInfo("SUCCESS Imported: {$relativePath} (" . count($records) . ' events)');
+                    $this->logInfo("SUCCESS Imported: {$relativePath} (".count($records).' events)');
                     $processedCount++;
                 } else {
                     $this->logInfo("SUCCESS Updated: {$relativePath} (File changed)");
@@ -204,7 +208,7 @@ class ImportBreakdownReport extends Command
                 }
             } catch (Throwable $e) {
                 $failedCount++;
-                $errorMsg = "FAILED processing file {$relativePath}: " . $e->getMessage();
+                $errorMsg = "FAILED processing file {$relativePath}: ".$e->getMessage();
                 $this->logError($errorMsg, ['exception' => $e]);
             }
         }
@@ -217,13 +221,13 @@ class ImportBreakdownReport extends Command
 
     private function extractReportDate(string $filename): string
     {
-        if (!preg_match('/^BD_Report_(\d{4}-\d{2}-\d{2})/', $filename, $matches)) {
+        if (! preg_match('/^BD_Report_(\d{4}-\d{2}-\d{2})/', $filename, $matches)) {
             throw new RuntimeException("Invalid Breakdown filename format: {$filename}");
         }
 
         $date = Carbon::createFromFormat('!Y-m-d', $matches[1]);
 
-        if (!$date || $date->format('Y-m-d') !== $matches[1]) {
+        if (! $date || $date->format('Y-m-d') !== $matches[1]) {
             throw new RuntimeException("Invalid report date parsed in filename: {$filename}");
         }
 

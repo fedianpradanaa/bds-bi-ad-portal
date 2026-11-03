@@ -17,7 +17,12 @@ class OutputReportPrintController extends Controller
     public function __invoke(Request $request, BdsOutputReportService $service): View
     {
         $user = Auth::user();
-        if (! $user || (! $user->isOperator() && ! $user->isSupervisor() && ! $user->isAdmin())) {
+        if (! $user || (
+            ! $user->isOperator()
+            && ! $user->isSupervisor()
+            && ! $user->isAdmin()
+            && ! $user->isSuperAdmin()
+        )) {
             abort(403, 'Akses dibatasi.');
         }
 

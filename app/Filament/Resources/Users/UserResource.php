@@ -48,12 +48,16 @@ class UserResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return Auth::user()?->isSuperAdmin() ?? false;
+        $user = Auth::user();
+
+        return $user?->isAdmin() || $user?->isSuperAdmin();
     }
 
     public static function canViewAny(): bool
     {
-        return Auth::user()?->isSuperAdmin() ?? false;
+        $user = Auth::user();
+
+        return $user?->isAdmin() || $user?->isSuperAdmin();
     }
 
     public static function canCreate(): bool

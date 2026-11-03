@@ -9,6 +9,7 @@ use App\Filament\Resources\Roles\Pages\CreateRole;
 use App\Filament\Resources\Roles\Pages\EditRole;
 use App\Filament\Resources\Roles\Pages\ListRoles;
 use App\Filament\Resources\Roles\Pages\ViewRole;
+use BackedEnum;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use BezhanSalleh\FilamentShield\Traits\HasShieldFormComponents;
@@ -32,7 +33,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
 use Override;
-use BackedEnum;
 
 class RoleResource extends Resource
 {
@@ -43,7 +43,7 @@ class RoleResource extends Resource
     use HasShieldFormComponents;
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-key';
-    
+
     protected static ?string $navigationLabel = 'Roles & Permissions';
 
     protected static \UnitEnum|string|null $navigationGroup = 'Access Management';
@@ -56,12 +56,16 @@ class RoleResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        return Auth::user()?->isSuperAdmin() ?? false;
+        $user = Auth::user();
+
+        return $user?->isAdmin() || $user?->isSuperAdmin();
     }
 
     public static function canViewAny(): bool
     {
-        return Auth::user()?->isSuperAdmin() ?? false;
+        $user = Auth::user();
+
+        return $user?->isAdmin() || $user?->isSuperAdmin();
     }
 
     public static function canCreate(): bool

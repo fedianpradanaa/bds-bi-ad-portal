@@ -29,15 +29,21 @@ class BreakdownReportPage extends Page
     protected static ?int $navigationSort = 3;
 
     public ?string $startDate = null;
+
     public ?string $endDate = null;
-    
+
     public ?string $tempStartDate = null;
+
     public ?string $tempEndDate = null;
-    
+
+    public string $tempSearch = '';
+
+    public string $search = '';
+
     public string $reportLang = 'id';
 
     public bool $isFiltered = false;
-    
+
     public static function canAccess(): bool
     {
         $user = Auth::user();
@@ -59,13 +65,22 @@ class BreakdownReportPage extends Page
         $this->endDate = null;
         $this->tempStartDate = Carbon::today()->format('Y-m-d');
         $this->tempEndDate = Carbon::today()->format('Y-m-d');
+        $this->tempSearch = '';
+        $this->search = '';
         $this->isFiltered = false;
     }
 
     public function applyFilter(): void
     {
+        $this->validate([
+            'tempStartDate' => ['required', 'date_format:Y-m-d'],
+            'tempEndDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:tempStartDate'],
+            'tempSearch' => ['nullable', 'string', 'max:255'],
+        ]);
+
         $this->startDate = $this->tempStartDate;
         $this->endDate = $this->tempEndDate;
+        $this->search = trim($this->tempSearch);
         $this->isFiltered = true;
 
         Notification::make()
@@ -73,6 +88,18 @@ class BreakdownReportPage extends Page
             ->body("Menampilkan data dari {$this->startDate} s.d. {$this->endDate}")
             ->success()
             ->send();
+    }
+
+    public function resetFilters(): void
+    {
+        $this->startDate = null;
+        $this->endDate = null;
+        $this->tempStartDate = Carbon::today()->format('Y-m-d');
+        $this->tempEndDate = Carbon::today()->format('Y-m-d');
+        $this->tempSearch = '';
+        $this->search = '';
+        $this->isFiltered = false;
+        $this->resetValidation();
     }
 
     protected function getHeaderActions(): array
@@ -83,8 +110,12 @@ class BreakdownReportPage extends Page
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('success')
                 ->action(function () {
+                    $service = app(BreakdownReportService::class);
                     $reports = ($this->isFiltered && $this->startDate && $this->endDate)
-                        ? app(BreakdownReportService::class)->getReportsByDateRange($this->startDate, $this->endDate)
+                        ? $service->filterReports(
+                            $service->getReportsByDateRange($this->startDate, $this->endDate),
+                            $this->search
+                        )
                         : collect();
 
                     return app(BreakdownReportXlsxExporter::class)->download(
@@ -102,7 +133,8 @@ class BreakdownReportPage extends Page
                 ->url(fn (): string => route('bds.breakdown-report.print', [
                     'start_date' => $this->startDate,
                     'end_date' => $this->endDate,
-                    'lang'       => $this->reportLang,
+                    'lang' => $this->reportLang,
+                    'search' => $this->search,
                 ]), shouldOpenInNewTab: true),
         ];
     }
@@ -110,10 +142,13 @@ class BreakdownReportPage extends Page
     public function getReportServiceData(): array
     {
         $service = app(BreakdownReportService::class);
-        
-        // Hanya ambil data jika filter sudah dijalankan ($isFiltered true) atau tanggal sudah terisi
-        $reports = ($this->isFiltered && $this->startDate && $this->endDate) 
-            ? $service->getReportsByDateRange($this->startDate, $this->endDate) 
+
+        // Query report data only after the date range has been applied.
+        $reports = ($this->isFiltered && $this->startDate && $this->endDate)
+            ? $service->filterReports(
+                $service->getReportsByDateRange($this->startDate, $this->endDate),
+                $this->search
+            )
             : collect();
 
         $currentUser = Auth::user();

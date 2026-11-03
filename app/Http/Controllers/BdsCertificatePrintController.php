@@ -12,11 +12,13 @@ class BdsCertificatePrintController extends Controller
 {
     public function __invoke(Request $request, BdsReportDataService $reportDataService): View
     {
+        abort_if(Auth::user()?->isTechnician(), 403);
+
         $date = $request->query('date', date('Y-m-d'));
         $batchId = $request->query('batch');
         $supervisorId = $request->query('supervisor_id') ? (int) $request->query('supervisor_id') : null;
         $teamLeaderId = $request->query('team_leader_id') ? (int) $request->query('team_leader_id') : null;
-        
+
         // Default aktif ke report1 jika tidak dipilih
         $activeReport = $request->query('report', 'report1');
         $dateFilterMode = $request->query('date_filter_mode', 'single');
@@ -37,6 +39,7 @@ class BdsCertificatePrintController extends Controller
                 if (is_object($data)) {
                     return $data->{$key} ?? $default;
                 }
+
                 return $default;
             };
 
@@ -71,7 +74,7 @@ class BdsCertificatePrintController extends Controller
                 $get($row, 'idle', '00:00:00')
             );
 
-            if (!is_string($idle) || trim($idle) === '' || $idle === '-') {
+            if (! is_string($idle) || trim($idle) === '' || $idle === '-') {
                 $idle = '00:00:00';
             }
 
@@ -108,9 +111,9 @@ class BdsCertificatePrintController extends Controller
 
         // Kirim data hasil mapping Report 7 ke halaman print
         dd([
-    'source_report7' => $data['report7'][0] ?? null,
-    'mapped_report7' => $report7Groups->first(),
-]);
+            'source_report7' => $data['report7'][0] ?? null,
+            'mapped_report7' => $report7Groups->first(),
+        ]);
         $data['report7Groups'] = $report7Groups;
 
         return view('bds.certificate-print', $data);
