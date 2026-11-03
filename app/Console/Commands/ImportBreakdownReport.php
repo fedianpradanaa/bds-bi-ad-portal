@@ -16,13 +16,32 @@ class ImportBreakdownReport extends Command
 {
     protected $signature = 'report:import-breakdown';
 
-    protected $description = 'Import EAG Breakdown CSV reports, mirroring MHS subfolders, tracking changes via mtime or rows count.';
+    protected $description = 'Import EAG Breakdown CSV reports for the last 2 days based on filename date with detailed custom logging.';
+
+    // Helper untuk menulis ke log khusus breakdown
+    private function logInfo(string $message, array $context = []): void
+    {
+        $this->info($message);
+        try {
+            Log::channel('breakdown')->info($message, $context);
+        } catch (Throwable $e) {
+            Log::info($message, $context); // Fallback ke log default jika channel belum diset
+        }
+    }
+
+    private function logError(string $message, array $context = []): void
+    {
+        $this->error($message);
+        try {
+            Log::channel('breakdown')->error($message, $context);
+        } catch (Throwable $e) {
+            Log::error($message, $context);
+        }
+    }
 
     public function handle(): int
     {
-        $startMsg = 'Starting Breakdown report import...';
-        $this->info($startMsg);
-        Log::info($startMsg);
+        $this->logInfo('=== START: Breakdown Report Import Job Started ===');
 
         $sourcePath = env('MHS_BREAKDOWN_SOURCE_PATH', (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN' 
             ? 'D:/GD/ad-portal/mhs-reports/BreakDown' 
@@ -31,21 +50,28 @@ class ImportBreakdownReport extends Command
 
         $storageDestPath = storage_path('app/mhs-reports/BreakDown');
 
+        $this->logInfo("Checking source directory: {$sourcePath}");
+
         if (!File::exists($sourcePath)) {
-            $errorMsg = "Source directory not found: {$sourcePath}";
-            $this->error($errorMsg);
-            Log::error($errorMsg);
+            $this->logError("CRITICAL: Source directory not found: {$sourcePath}");
             return self::FAILURE;
         }
 
         $files = File::allFiles($sourcePath);
+        $totalFiles = count($files);
+        $this->logInfo("Found total {$totalFiles} files in source directory.");
+
         $processedCount = 0;
         $updatedCount = 0;
         $skippedCount = 0;
         $failedCount = 0;
 
-        // Filter opsional: 7 hari ke belakang berdasarkan modifikasi file
-        $sevenDaysAgo = Carbon::now()->subDays(7)->timestamp;
+        $allowedDates = [
+            Carbon::now()->format('Y-m-d'),
+            Carbon::now()->subDay()->format('Y-m-d'),
+        ];
+
+        $this->logInfo("Allowed dates filter for import: " . implode(', ', $allowedDates));
 
         foreach ($files as $file) {
             if (strtolower($file->getExtension()) !== 'csv') {
@@ -57,15 +83,25 @@ class ImportBreakdownReport extends Command
             $fileMtime = $file->getMTime();
             $relativePath = str_replace('\\', '/', $file->getRelativePathname());
 
-            if ($fileMtime < $sevenDaysAgo) {
-                continue;
-            }
-
             try {
-                $date = $this->extractReportDate($fileName);
+                // Cek ekstrak tanggal
+                try {
+                    $fileDate = $this->extractReportDate($fileName);
+                } catch (Throwable $e) {
+                    $this->logError("Skipping file due to filename format error: {$fileName} - " . $e->getMessage());
+                    continue;
+                }
+
+                // Cek filter tanggal
+                if (!in_array($fileDate, $allowedDates)) {
+                    $this->logInfo("Skipping {$fileName}: Extracted date [{$fileDate}] is not within allowed dates.");
+                    continue;
+                }
+
+                $this->logInfo("Processing file: {$fileName} (Date: {$fileDate})");
+
                 $rowsCount = count(file($filePath));
 
-                // Pengecekan log file menggunakan model BdsProcessedFile dengan report_type 'breakdown'
                 $loggedFile = BdsProcessedFile::where('report_type', 'breakdown')
                     ->where('file_path', $relativePath)
                     ->first();
@@ -93,6 +129,7 @@ class ImportBreakdownReport extends Command
                         }
                         File::copy($filePath, $destinationPath);
                     }
+                    $this->logInfo("Skipped (No changes): {$relativePath}");
                     $skippedCount++;
                     continue;
                 }
@@ -102,7 +139,7 @@ class ImportBreakdownReport extends Command
 
                 foreach ($rows as $row) {
                     $records[] = [
-                        'date' => $date,
+                        'date' => $fileDate,
                         'unique_id' => $row['UniqueId'],
                         'event_start' => $this->parseDateTime($row['EventStart']),
                         'event_unit' => $row['EventUnit'] ?: null,
@@ -117,13 +154,27 @@ class ImportBreakdownReport extends Command
                     ];
                 }
 
-                DB::transaction(function () use ($relativePath, $records, $isChanged) {
-                    if ($isChanged) {
-                        BreakdownReport::where('source_file', $relativePath)->delete();
-                    }
-
+                DB::transaction(function () use ($relativePath, $records) {
+                    // Tidak perlu delete() manual lagi. 
+                    // Upsert akan otomatis meng-update baris yang sudah ada berdasarkan unique key,
+                    // dan memasukkan baris baru (termasuk baris yang bertambah seiring berjalannya hari).
+                    
                     foreach (array_chunk($records, 500) as $chunk) {
-                        BreakdownReport::insert($chunk);
+                        BreakdownReport::upsert(
+                            $chunk,
+                            ['source_file', 'unique_id'], // Kunci unik gabungan
+                            [
+                                'date', 
+                                'event_start', 
+                                'event_unit', 
+                                'event_number', 
+                                'event_stop', 
+                                'duration', 
+                                'eng_description', 
+                                'ind_description', 
+                                'updated_at'
+                            ] // Kolom yang akan diperbarui jika ada baris dengan unique_id yang sama
+                        );
                     }
                 });
 
@@ -132,7 +183,6 @@ class ImportBreakdownReport extends Command
                 }
                 File::copy($filePath, $destinationPath);
 
-                // Catat/Update status file menggunakan BdsProcessedFile
                 BdsProcessedFile::updateOrCreate(
                     [
                         'report_type' => 'breakdown',
@@ -146,23 +196,21 @@ class ImportBreakdownReport extends Command
                 );
 
                 if ($isNew) {
-                    $this->info("Imported: {$relativePath} (" . count($records) . ' events)');
+                    $this->logInfo("SUCCESS Imported: {$relativePath} (" . count($records) . ' events)');
                     $processedCount++;
                 } else {
-                    $this->info("Updated: {$relativePath} (File changed)");
+                    $this->logInfo("SUCCESS Updated: {$relativePath} (File changed)");
                     $updatedCount++;
                 }
             } catch (Throwable $e) {
                 $failedCount++;
-                $errorMsg = "Failed: {$relativePath} - {$e->getMessage()}";
-                $this->error($errorMsg);
-                Log::error($errorMsg, ['exception' => $e]);
+                $errorMsg = "FAILED processing file {$relativePath}: " . $e->getMessage();
+                $this->logError($errorMsg, ['exception' => $e]);
             }
         }
 
-        $doneMsg = "Breakdown import completed. New: {$processedCount}, Updated: {$updatedCount}, Skipped: {$skippedCount}, Failed: {$failedCount}";
-        $this->info($doneMsg);
-        Log::info($doneMsg);
+        $doneMsg = "=== FINISHED: New: {$processedCount}, Updated: {$updatedCount}, Skipped: {$skippedCount}, Failed: {$failedCount} ===";
+        $this->logInfo($doneMsg);
 
         return $failedCount > 0 ? self::FAILURE : self::SUCCESS;
     }
@@ -170,13 +218,13 @@ class ImportBreakdownReport extends Command
     private function extractReportDate(string $filename): string
     {
         if (!preg_match('/^BD_Report_(\d{4}-\d{2}-\d{2})/', $filename, $matches)) {
-            throw new RuntimeException("Invalid Breakdown filename: {$filename}");
+            throw new RuntimeException("Invalid Breakdown filename format: {$filename}");
         }
 
         $date = Carbon::createFromFormat('!Y-m-d', $matches[1]);
 
         if (!$date || $date->format('Y-m-d') !== $matches[1]) {
-            throw new RuntimeException("Invalid report date in filename: {$filename}");
+            throw new RuntimeException("Invalid report date parsed in filename: {$filename}");
         }
 
         return $date->format('Y-m-d');
@@ -187,7 +235,7 @@ class ImportBreakdownReport extends Command
         $handle = fopen($path, 'rb');
 
         if ($handle === false) {
-            throw new RuntimeException("Cannot open CSV: {$path}");
+            throw new RuntimeException("Cannot open CSV file: {$path}");
         }
 
         try {
@@ -197,27 +245,16 @@ class ImportBreakdownReport extends Command
                 throw new RuntimeException('CSV is empty or has no header.');
             }
 
-            // Remove UTF-8 BOM if present.
             $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);
-
-            $header = array_map(
-                fn ($value) => trim((string) $value),
-                $header
-            );
+            $header = array_map(fn ($value) => trim((string) $value), $header);
 
             $required = [
-                'UniqueId',
-                'EventStart',
-                'EventUnit',
-                'EventNumber',
-                'EventStop',
-                'Duration',
-                'EngDescription',
-                'IndDescription',
+                'UniqueId', 'EventStart', 'EventUnit', 'EventNumber',
+                'EventStop', 'Duration', 'EngDescription', 'IndDescription',
             ];
 
             if (array_diff($required, $header)) {
-                throw new RuntimeException('CSV header does not match the expected EAG format.');
+                throw new RuntimeException('CSV header does not match expected EAG format.');
             }
 
             $rows = [];
@@ -228,7 +265,7 @@ class ImportBreakdownReport extends Command
                 }
 
                 if (count($values) !== count($header)) {
-                    throw new RuntimeException('CSV row has a different number of columns.');
+                    throw new RuntimeException('CSV row column count mismatch.');
                 }
 
                 $row = array_combine($header, $values);
@@ -257,7 +294,7 @@ class ImportBreakdownReport extends Command
         try {
             return Carbon::parse($value)->format('Y-m-d H:i:s');
         } catch (Throwable $e) {
-            throw new RuntimeException("Invalid event date/time: {$value}", 0, $e);
+            throw new RuntimeException("Invalid event date/time value: {$value}", 0, $e);
         }
     }
 }

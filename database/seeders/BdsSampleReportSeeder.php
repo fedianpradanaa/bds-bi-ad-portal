@@ -15,7 +15,7 @@ class BdsSampleReportSeeder extends Seeder
      */
     public function run(): void
     {
-        // Seed Batch 1000 and 1001 matching BDS Report10.092026_1 to 10
+        // Seed Batch 1000 and 1001 matching Production Report10.092026_1 to 10
         $batches = [
             [
                 'batch_id' => '1000',

@@ -14,14 +14,14 @@ class BdsOutputReportService
      */
     protected function logReport(string $message, array $context = []): void
     {
-        Log::channel('single')->info("[BDS Report] " . $message, $context);
+        Log::channel('single')->info("[Production Report] " . $message, $context);
         
         $customLogger = Log::build([
             'driver' => 'single',
             'path' => storage_path('logs/briquetting_report.log'),
         ]);
         
-        $customLogger->info("[BDS Report] " . $message, $context);
+        $customLogger->info("[Production Report] " . $message, $context);
     }
 
     public function getAvailableDates(): array
@@ -199,12 +199,17 @@ class BdsOutputReportService
 
         $startDateRaw = $timeframe['StartDate'] ?? null;
         $endDateRaw = $timeframe['EndDate'] ?? null;
-        $startCarbon = $startDateRaw ? $this->parseReportDateTime($startDateRaw) : Carbon::parse($date);
-        $endCarbon = $endDateRaw ? $this->parseReportDateTime($endDateRaw) : Carbon::parse($date);
+        $startCarbon = $startDateRaw
+            ? $this->parseReportDateTime($startDateRaw)
+            : Carbon::parse($date)->startOfDay();
+        $endCarbon = $endDateRaw
+            ? $this->parseReportDateTime($endDateRaw)
+            : Carbon::parse($date)->endOfDay();
 
         $timeframeDisplay = ($startCarbon && $endCarbon)
-            ? $startCarbon->format('Y-m-d').' - '.$endCarbon->format('Y-m-d')
-            : $date.' - '.$date;
+            ? $startCarbon->format('Y-m-d H:i:s').' - '.$endCarbon->format('Y-m-d H:i:s')
+            : Carbon::parse($date)->startOfDay()->format('Y-m-d H:i:s')
+                .' - '.Carbon::parse($date)->endOfDay()->format('Y-m-d H:i:s');
 
         $systemId = $timeframe['SystemId'] ?? 'BDS';
         if (empty(trim($systemId))) {

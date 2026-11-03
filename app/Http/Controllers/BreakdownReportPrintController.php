@@ -12,10 +12,14 @@ class BreakdownReportPrintController extends Controller
 {
     public function __invoke(Request $request, BreakdownReportService $service): View
     {
+        $request->validate([
+            'lang' => ['sometimes', 'in:id,en'],
+        ]);
+
         $startDate = $request->query('start_date', Carbon::today()->format('Y-m-d'));
         $endDate = $request->query('end_date', Carbon::today()->format('Y-m-d'));
 
-        $lang = $request->query('lang', 'en');
+        $lang = $request->query('lang', 'id');
 
         $reports = $service->getReportsByDateRange($startDate, $endDate);
 

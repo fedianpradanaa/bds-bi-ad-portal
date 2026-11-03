@@ -27,11 +27,16 @@
     $actReport = $activeReport ?? ($hasThis ? $this->activeReport : null) ?? 'all';
     $prtTimestamp = $printTimestamp ?? date('d.m.Y H:i');
 
+    
     $groups = $batchItemGroups ?? ($hasThis ? $this->batchItemGroups : null) ?? collect();
+    $report7Groups = $report7Groups ?? ($hasThis ? $this->report7Groups : null) ?? collect();
+
     $transPallets = $transferPalletRecords ?? ($hasThis ? $this->transferPalletRecords : null) ?? collect();
+    $roboticArmPallets = collect($roboticArmPalletRecords ?? []);
     $depalTrays = $depalletizerTrayRecords ?? ($hasThis ? $this->depalletizerTrayRecords : null) ?? collect();
     $feedTrays = $feederTrayRecords ?? ($hasThis ? $this->feederTrayRecords : null) ?? collect();
     $batchList = $batches ?? ($hasThis ? $this->batches : null) ?? collect();
+    $report8BatchList = $report8Batches ?? $batchList;
     $denoms = $certificateDenominations ?? ($hasThis ? $this->certificateDenominations : null) ?? collect();
 @endphp
 
@@ -150,9 +155,9 @@
 @endif
 
 {{-- ============================================================ --}}
-{{-- REPORT 2: Transfer Unit Per Pallet                           --}}
+{{-- REPORT 2: Transfer Unit Per Pallet                         --}}
 {{-- ============================================================ --}}
-@if($actReport === 'report2' || $actReport === 'all')
+@if($activeReport === 'report2' || $activeReport === 'all')
     <div class="bds-paper-sheet">
         <div class="doc-header-top">
             <img src="{{ asset('images/bank_indonesia_logo.png') }}" alt="Bank Indonesia" class="doc-bi-logo">
@@ -182,7 +187,7 @@
             </div>
             <div class="text-right">
                 <div>90 Kantong/ J</div>
-                <div>{{ $dtDot }}</div>
+                <div>{{ $formattedDateDot ?? '-' }}</div>
             </div>
         </div>
 
@@ -203,23 +208,24 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @php $totBags2 = 0; $totDur2 = 0; @endphp
-                    @forelse($transPallets as $pal)
+                    @php 
+                        $totBags2 = 0; 
+                    @endphp
+                    @forelse($transferPalletRecords as $pal)
                         @php
                             $totBags2 += $pal->quantity;
-                            $totDur2 += $pal->duration_seconds;
                         @endphp
                         <tr>
                             <td>{{ $pal->batch_id }}</td>
-                            <td>{{ $pal->start_time ? \Carbon\Carbon::parse($pal->start_time)->format('Y-m-d H:i:s') : '-' }}</td>
-                            <td>{{ $pal->end_time ? \Carbon\Carbon::parse($pal->end_time)->format('Y-m-d H:i:s') : '-' }}</td>
+                            <td>{{ $pal->start_time }}</td>
+                            <td>{{ $pal->end_time }}</td>
                             <td>{{ $pal->transport_id }}</td>
                             <td>{{ $pal->pallet_id }}</td>
                             <td>{{ $pal->item_code }}</td>
                             <td>{{ $pal->transport_mode }}</td>
-                            <td>{{ $pal->quantity }}</td>
-                            <td>{{ $fmtDur($pal->duration_seconds) }}</td>
-                            <td>{{ number_format($pal->throughput, 2) }} Kantong/J</td>
+                            <td class="text-right">{{ number_format($pal->quantity) }}</td>
+                            <td class="text-center">{{ $pal->duration_formatted }}</td>
+                            <td class="text-right">{{ $pal->throughput_formatted }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -229,7 +235,11 @@
                         </tr>
                     @endforelse
                 </tbody>
-                @if($transPallets->isNotEmpty())
+                @if(isset($transferPalletRecords) && $transferPalletRecords->isNotEmpty())
+                    @php
+                        $report2Summary = app(\App\Services\Bds\BdsReportDataService::class)->computeReport2($date ?? date('Y-m-d'));
+                        $jumlahData = $report2Summary['jumlah'] ?? ['trayKantong' => '0', 'durasi' => '00:00:00', 'throughput' => '0.00 Kantong/J'];
+                    @endphp
                     <tfoot>
                         <tr class="summary-total-row">
                             <td class="text-bold">Jumlah</td>
@@ -239,9 +249,9 @@
                             <td></td>
                             <td></td>
                             <td></td>
-                            <td class="text-right text-bold">{{ $totBags2 }}</td>
-                            <td class="text-center text-bold">{{ $fmtDur($totDur2) }}</td>
-                            <td class="text-right text-bold">{{ $totDur2 > 0 ? number_format(($totBags2 / ($totDur2 / 3600)), 2) : '0.00' }} Kantong/J</td>
+                            <td class="text-right text-bold">{{ $jumlahData['trayKantong'] }}</td>
+                            <td class="text-center text-bold">{{ $jumlahData['durasi'] }}</td>
+                            <td class="text-right text-bold">{{ $jumlahData['throughput'] }}</td>
                         </tr>
                     </tfoot>
                 @endif
@@ -253,11 +263,11 @@
                 <table class="doc-footer-table">
                     <tr>
                         <td class="doc-footer-label">Dicetak Oleh :</td>
-                        <td class="doc-footer-value"><span class="doc-underlined">{{ $printer }}</span></td>
+                        <td class="doc-footer-value"><span class="doc-underlined">{{ $supervisorName ?? '-' }}</span></td>
                     </tr>
                     <tr>
                         <td class="doc-footer-label">Dicetak Tanggal :</td>
-                        <td class="doc-footer-value"><span class="doc-underlined">{{ $prtTimestamp }}</span></td>
+                        <td class="doc-footer-value"><span class="doc-underlined">{{ \Carbon\Carbon::now()->format('d.m.Y H:i') }}</span></td>
                     </tr>
                 </table>
             </div>
@@ -296,6 +306,7 @@
                 <div>Tanggal &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:</div>
                 <div class="doc-meta-subtitle">Rekapitulasi Batch</div>
             </div>
+
             <div class="text-right">
                 <div>90 Kantong/ J</div>
                 <div>{{ $dtDot }}</div>
@@ -307,11 +318,11 @@
                 <thead>
                     <tr>
                         <th style="width: 35px;" class="text-center">No</th>
-                        <th style="width: 80px;">No Batch</th>
                         <th style="width: 145px;">Mulai</th>
                         <th style="width: 145px;">Selesai</th>
                         <th style="width: 75px;">Durasi</th>
                         <th style="width: 90px;">Throughput</th>
+                        <th style="width: 80px;">No Batch</th>
                         <th style="width: 95px;">Mode</th>
                         <th style="width: 85px;">Operator</th>
                         <th>Item</th>
@@ -323,11 +334,11 @@
                         @php $firstItem = $grp->items->first(); @endphp
                         <tr>
                             <td rowspan="{{ $grp->items->count() }}" class="text-center">{{ $grp->no }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->batch_id }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->start_time }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->end_time }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->duration_formatted }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->throughput_formatted }}</td>
+                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->batch_id }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->mode }}</td>
                             <td rowspan="{{ $grp->items->count() }}">{{ $grp->operator }}</td>
                             <td>{{ $firstItem->item_code ?? '-' }}</td>
@@ -431,14 +442,19 @@
                         <th style="width: 70px;">Durasi</th>
                         <th style="width: 90px;">Throughput</th>
                     </tr>
-                </thead>
+                </thead>                
                 <tbody>
-                    @php $totBags4 = 0; $totDur4 = 0; @endphp
-                    @forelse($transPallets as $pal)
+                    @php
+                        $totBags4 = 0;
+                        $totDur4 = 0;
+                    @endphp
+
+                    @forelse($roboticArmPallets as $pal)
                         @php
-                            $totBags4 += $pal->quantity;
-                            $totDur4 += $pal->duration_seconds;
+                            $totBags4 += (float) $pal->quantity;
+                            $totDur4 += (float) $pal->duration_seconds;
                         @endphp
+
                         <tr>
                             <td>{{ $pal->batch_id }}</td>
                             <td>{{ $pal->start_time ? \Carbon\Carbon::parse($pal->start_time)->format('Y-m-d H:i:s') : '-' }}</td>
@@ -448,8 +464,8 @@
                             <td>{{ $pal->item_code }}</td>
                             <td>{{ $pal->transport_mode }}</td>
                             <td>{{ $pal->quantity }}</td>
-                            <td>{{ $fmtDur($pal->duration_seconds) }}</td>
-                            <td>{{ number_format($pal->throughput, 2) }} Kantong/J</td>
+                            <td>{{ $fmtDur((int) $pal->duration_seconds) }}</td>
+                            <td>{{ $pal->throughput_formatted ?? '0.00 Kantong/J' }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -459,7 +475,8 @@
                         </tr>
                     @endforelse
                 </tbody>
-                @if($transPallets->isNotEmpty())
+
+                @if($roboticArmPallets->isNotEmpty())
                     <tfoot>
                         <tr class="summary-total-row">
                             <td class="text-bold">Jumlah</td>
@@ -470,13 +487,14 @@
                             <td></td>
                             <td></td>
                             <td class="text-right text-bold">{{ $totBags4 }}</td>
-                            <td class="text-center text-bold">{{ $fmtDur($totDur4) }}</td>
-                            <td class="text-right text-bold">{{ $totDur4 > 0 ? number_format(($totBags4 / ($totDur4 / 3600)), 2) : '0.00' }} Kantong/J</td>
+                            <td class="text-center text-bold">{{ $fmtDur((int) $totDur4) }}</td>
+                            <td class="text-right text-bold">{{ number_format($roboticArmPallets->avg('throughput'), 2) }} Kantong/J</td>
                         </tr>
                     </tfoot>
                 @endif
-            </table>
-        </div>
+                </table>
+                </div>
+
 
         <div class="doc-sheet-footer">
             <div class="doc-sheet-footer-inner">
@@ -627,25 +645,32 @@
     @endforeach
 @endif
 
+
 {{-- ============================================================ --}}
 {{-- REPORT 6: Feeder Unit Per Tray                               --}}
 {{-- ============================================================ --}}
 @if($actReport === 'report6' || $actReport === 'all')
     @php
-        $feedTrayChunks = $feedTrays->isNotEmpty() ? $feedTrays->chunk(25) : collect([collect()]);
+        $feedTrays = collect($feedTrays);
+
+        $feedTrayChunks = $feedTrays->isNotEmpty()
+            ? $feedTrays->chunk(25)
+            : collect([collect()]);
+        
+        $feedTrayJumlah = $hasThis
+            ? ($this->feederTrayJumlah ?? [])
+            : [];
+
         $totalFeedPages = $feedTrayChunks->count();
-        $totWeight6 = $feedTrays->sum(function ($t) {
-            return (float) ($t->weight_kg > 0 ? $t->weight_kg : (($t->net_weight_gm ?? 0) / 1000));
-        });
-        $totDur6 = $feedTrays->sum(function ($t) {
-            return (int) ($t->duration_seconds ?? $t->feeder_duration_seconds ?? 0);
-        });
         $totTrays6 = $feedTrays->count();
     @endphp
+
     @foreach($feedTrayChunks as $feedIndex => $chunk)
         <div class="bds-paper-sheet">
             <div class="doc-header-top">
-                <img src="{{ asset('images/bank_indonesia_logo.png') }}" alt="Bank Indonesia" class="doc-bi-logo">
+                <img src="{{ asset('images/bank_indonesia_logo.png') }}"
+                     alt="Bank Indonesia"
+                     class="doc-bi-logo">
             </div>
 
             <div class="doc-system-line">
@@ -688,37 +713,50 @@
                             <th>Item</th>
                             <th style="width: 80px;">Mode</th>
                             <th style="width: 75px;">Berat</th>
+                            <th style="width: 100px;">Sejumlah</th>
                             <th style="width: 65px;">Durasi</th>
                             <th style="width: 85px;">Throughput</th>
                         </tr>
                     </thead>
+
                     <tbody>
                         @forelse($chunk as $ftray)
-                            @php
-                                $ftrayWeight = (float) ($ftray->weight_kg > 0 ? $ftray->weight_kg : (($ftray->net_weight_gm ?? 0) / 1000));
-                                $ftrayDur = (int) ($ftray->duration_seconds ?? $ftray->feeder_duration_seconds ?? 0);
-                                $ftrayThroughput = (float) ($ftray->throughput ?? $ftray->feeder_throughput ?? 0);
-                            @endphp
                             <tr>
-                                <td>{{ $ftray->batch_id }}</td>
-                                <td>{{ $ftray->feeder_start_time ? \Carbon\Carbon::parse($ftray->feeder_start_time)->format('Y-m-d H:i:s') : '-' }}</td>
-                                <td>{{ $ftray->feeder_end_time ? \Carbon\Carbon::parse($ftray->feeder_end_time)->format('Y-m-d H:i:s') : '-' }}</td>
+                                <td>{{ $ftray->batch_id ?? '-' }}</td>
+
+                                <td>
+                                    {{ !empty($ftray->feeder_start_time)
+                                        ? $ftray->feeder_start_time
+                                        : '-' }}
+                                </td>
+
+                                <td>
+                                    {{ !empty($ftray->feeder_end_time)
+                                        ? $ftray->feeder_end_time
+                                        : '-' }}
+                                </td>
+
                                 <td>{{ $ftray->transport_id ?? '-' }}</td>
-                                <td>{{ $ftray->tray_id }}</td>
-                                <td>{{ $ftray->item_code }}</td>
-                                <td>{{ $ftray->transport_mode }}</td>
-                                <td>{{ number_format($ftrayWeight, 2) }} Kg</td>
-                                <td>{{ $fmtDur($ftrayDur) }}</td>
-                                <td>{{ number_format($ftrayThroughput, 2) }} Kantong/J</td>
+                                <td>{{ $ftray->tray_id ?? '-' }}</td>
+                                <td>{{ $ftray->item_code ?? '-' }}</td>
+                                <td>{{ $ftray->transport_mode ?? '-' }}</td>
+                                <td>{{ $ftray->trayKantong ?? '0.00 Kg' }}</td>
+                                <td>{{ $ftray->sejumlah ?? '-' }}</td>
+                                <td>{{ $ftray->durasi ?? '00:00:00' }}</td>
+                                <td>{{ $ftray->throughput ?? '0.00 Kantong/J' }}</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="10" class="text-center" style="padding: 24px; color: #64748b; font-style: italic;">
+                                <td colspan="11"
+                                    class="text-center"
+                                    style="padding: 24px; color: #64748b; font-style: italic;">
                                     Tidak ada data tray pengumpan untuk tanggal operasional ini.
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
+
+
                     @if($loop->last && $feedTrays->isNotEmpty())
                         <tfoot>
                             <tr class="summary-total-row">
@@ -729,9 +767,22 @@
                                 <td></td>
                                 <td></td>
                                 <td></td>
-                                <td class="text-right text-bold">{{ number_format($totWeight6, 2) }} Kg</td>
-                                <td class="text-center text-bold">{{ $fmtDur($totDur6) }}</td>
-                                <td class="text-right text-bold">{{ $totDur6 > 0 ? number_format(($totTrays6 / ($totDur6 / 3600)), 2) : '0.00' }} Kantong/J</td>
+
+                                <td class="text-right text-bold">
+                                    {{ $feedTrayJumlah['trayKantong'] ?? '0.00 Kg' }}
+                                </td>
+
+                                <td class="text-right text-bold">
+                                    {{ $feedTrayJumlah['sejumlah'] ?? '0 bilyet' }}
+                                </td>
+
+                                <td class="text-center text-bold">
+                                    {{ $feedTrayJumlah['durasi'] ?? '00:00:00' }}
+                                </td>
+
+                                <td class="text-right text-bold">
+                                    {{ $feedTrayJumlah['throughput'] ?? '0.00 Kantong/J' }}
+                                </td>
                             </tr>
                         </tfoot>
                     @endif
@@ -743,11 +794,15 @@
                     <table class="doc-footer-table">
                         <tr>
                             <td class="doc-footer-label">Dicetak Oleh :</td>
-                            <td class="doc-footer-value"><span class="doc-underlined">{{ $printer }}</span></td>
+                            <td class="doc-footer-value">
+                                <span class="doc-underlined">{{ $printer }}</span>
+                            </td>
                         </tr>
                         <tr>
                             <td class="doc-footer-label">Dicetak Tanggal :</td>
-                            <td class="doc-footer-value"><span class="doc-underlined">{{ $prtTimestamp }}</span></td>
+                            <td class="doc-footer-value">
+                                <span class="doc-underlined">{{ $prtTimestamp }}</span>
+                            </td>
                         </tr>
                     </table>
                 </div>
@@ -755,6 +810,7 @@
         </div>
     @endforeach
 @endif
+
 
 {{-- ============================================================ --}}
 {{-- REPORT 7: Shredder Unit Per Batch                            --}}
@@ -801,6 +857,7 @@
                         <th style="width: 80px;">No Batch</th>
                         <th style="width: 145px;">Mulai</th>
                         <th style="width: 145px;">Selesai</th>
+                        <th style="width: 75px;">Idle</th>
                         <th style="width: 75px;">Durasi</th>
                         <th style="width: 90px;">Throughput</th>
                         <th style="width: 95px;">Mode</th>
@@ -810,27 +867,35 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($groups as $grp)
-                        @php $firstItem = $grp->items->first(); @endphp
+                    @forelse($report7Groups as $grp)
+                        @php
+                            $firstItem = $grp->items->first();
+                            $itemCount = max($grp->items->count(), 1);
+                        @endphp
+
                         <tr>
-                            <td rowspan="{{ $grp->items->count() }}" class="text-center">{{ $grp->no }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->batch_id }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->start_time }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->end_time }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->duration_formatted }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->throughput_formatted }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->mode }}</td>
-                            <td rowspan="{{ $grp->items->count() }}">{{ $grp->operator }}</td>
+                            <td rowspan="{{ $itemCount }}" class="text-center">{{ $grp->no }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->batch_id }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->start_time }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->end_time }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ data_get($grp, 'idle_formatted', data_get($grp, 'idle', '00:00:00')) }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->duration_formatted }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->throughput_formatted }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->mode }}</td>
+                            <td rowspan="{{ $itemCount }}">{{ $grp->operator }}</td>
                             <td>{{ $firstItem->item_code ?? '-' }}</td>
                             <td>{{ number_format($firstItem->weight_kg ?? 0, 2) }} Kg</td>
                         </tr>
+
                         @foreach($grp->items->skip(1) as $item)
                             <tr>
                                 <td>{{ $item->item_code }}</td>
                                 <td>{{ number_format($item->weight_kg, 2) }} Kg</td>
                             </tr>
                         @endforeach
+
                         <tr class="subtotal-row">
+                            <td></td>
                             <td></td>
                             <td></td>
                             <td></td>
@@ -844,7 +909,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="text-center" style="padding: 24px; color: #64748b; font-style: italic;">
+                            <td colspan="11" class="text-center" style="padding: 24px; color: #64748b; font-style: italic;">
                                 Tidak ada data batch peracik untuk tanggal ini.
                             </td>
                         </tr>
@@ -921,7 +986,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($batchList as $idx8 => $b8)
+                    @forelse($report8BatchList as $idx8 => $b8)
                         <tr>
                             <td class="text-center">{{ $idx8 + 1 }}</td>
                             <td>{{ $b8->batch_id }}</td>
@@ -1036,14 +1101,13 @@
                 </thead>
                 <tbody>
                     @php 
-                        $totIdle9 = 0; $totProc9 = 0; $totWt9 = 0; $totBags9 = 0;
+                        $totIdle9 = 0; $totProc9 = 0; $totWt9 = 0;
                     @endphp
-                    @forelse($batchList as $idx9 => $b9)
+                    @forelse($report8BatchList as $idx9 => $b9)
                         @php
                             $totIdle9 += $b9->idle_duration_seconds;
                             $totProc9 += $b9->duration_seconds;
                             $totWt9 += $b9->total_weight_kg;
-                            $totBags9 += $b9->total_bags;
                         @endphp
                         <tr>
                             <td class="text-center">{{ $idx9 + 1 }}</td>
@@ -1064,7 +1128,7 @@
                         </tr>
                     @endforelse
                 </tbody>
-                @if($batchList->isNotEmpty())
+                @if($report8BatchList->isNotEmpty())
                     <tfoot>
                         <tr class="summary-total-row">
                             <td class="text-bold">Jumlah</td>

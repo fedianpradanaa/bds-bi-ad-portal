@@ -465,7 +465,7 @@
                 gap: 16px;
                 align-items: flex-end;
             ">
-               {{-- Select Date dengan Efek Biru saat Diklik --}}
+               {{-- Select Date --}}
                 <div>
                     <label for="selectedDate" class="bds-field-label">
                         Select Date
@@ -478,7 +478,7 @@
                     >
                 </div>
 
-                {{-- Pemimpin Pelaksana --}}
+                {{-- Pemimpin Pelaksana (Sekarang memuat data list Team Leaders) --}}
                 <div>
                     <label
                         for="selectedSupervisorId"
@@ -491,16 +491,17 @@
                         id="selectedSupervisorId"
                         class="bds-field-select"
                     >
-                        @foreach($supervisors as $sup)
-                            <option value="{{ $sup->id }}">
-                                {{ $sup->name }}
+                        @foreach($teamLeaders as $tl)
+                            <option value="{{ $tl->id }}">
+                                {{ $tl->name }}
                                 (NIP:
-                                {{ $sup->nip ?? $sup->username ?? '-' }})
+                                {{ $tl->nip ?? $tl->username ?? '-' }})
                             </option>
                         @endforeach
                     </select>
                 </div>
-                {{-- Pengawas --}}
+
+                {{-- Pengawas (Sekarang memuat data list Supervisors) --}}
                 <div>
                     <label
                         for="selectedTeamLeaderId"
@@ -513,15 +514,16 @@
                         id="selectedTeamLeaderId"
                         class="bds-field-select"
                     >
-                        @foreach($teamLeaders as $tl)
-                            <option value="{{ $tl->id }}">
-                                {{ $tl->name }}
+                        @foreach($supervisors as $sup)
+                            <option value="{{ $sup->id }}">
+                                {{ $sup->name }}
                                 (NIP:
-                                {{ $tl->nip ?? $tl->username ?? '-' }})
+                                {{ $sup->nip ?? $sup->username ?? '-' }})
                             </option>
                         @endforeach
                     </select>
                 </div>
+
             </div>
         </div>
 

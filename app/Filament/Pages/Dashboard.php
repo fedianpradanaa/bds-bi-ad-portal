@@ -16,7 +16,7 @@ class Dashboard extends BaseDashboard
     {
         $user = Auth::user();
 
-        if ($user && $user->isOperator()) {
+        if ($user && ($user->isOperator() || $user->isTechnician())) {
             return [];
         }
 

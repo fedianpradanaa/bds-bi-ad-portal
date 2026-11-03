@@ -19,15 +19,11 @@ class BdsReportSyncService
 
     public function __construct(?string $baseDir = null)
     {
-        if ($baseDir) {
-            $this->baseDir = $baseDir;
-        } elseif (env('BDS_REPORTS_DIR')) {
-            $this->baseDir = env('BDS_REPORTS_DIR');
-        } else {
-            // Mengarahkan ke root folder proyek mhs-reports/EventRecord
-            $this->baseDir = base_path('mhs-reports' . DIRECTORY_SEPARATOR . 'EventRecord');
-        }
+        $this->baseDir = $baseDir
+            // ?? '/opt/ad-portal/mhs-reports/EventRecord';
+            ?? 'D:\\SERVER\\ad-portal\\mhs-reports\\EventRecord';
     }
+
 
     /**
      * Synchronize raw CSV files into clean event_record tables (1:1 mapping)
@@ -57,7 +53,7 @@ class BdsReportSyncService
         sort($dateDirectories);
 
         // Filter hanya folder tanggal dalam 3 hari kebelakang
-        $cutoffDate = Carbon::now()->subDays(3)->startOfDay();
+        $cutoffDate = Carbon::now()->subDays(2)->startOfDay();
 
         DB::beginTransaction();
         try {
@@ -115,91 +111,123 @@ class BdsReportSyncService
         }
     }
 
-    /**
-     * Process all sub-folders (_Event1 to _Event4) inside a date directory
-     */
-    protected function processDateDirectory(string $dateDir): array
-    {
-        $filesProcessed = 0;
-        $insertedCount = 0;
-        $updatedCount = 0;
-        $subDirs = File::directories($dateDir);
+    
+/**
+ * Process all sub-folders (_Event1 to _Event4) inside a date directory
+ */
+protected function processDateDirectory(string $dateDir): array
+{
+    $filesProcessed = 0;
+    $insertedCount = 0;
+    $updatedCount = 0;
 
-        foreach ($subDirs as $subDir) {
-            $subName = basename($subDir);
-            $csvFiles = File::glob($subDir.DIRECTORY_SEPARATOR.'*.csv');
+    $subDirs = File::directories($dateDir);
 
-            foreach ($csvFiles as $file) {
-                $fileHash = md5_file($file);
-                
-                // Hitung jumlah baris fisik yang ada di file CSV saat ini (mengabaikan baris kosong)
-                $currentRowCount = $this->countFileRows($file);
+    foreach ($subDirs as $subDir) {
+        $subName = basename($subDir);
 
-                $existingRecord = DB::table('bds_processed_files')
-                    ->where('file_hash', $fileHash)
-                    ->orWhere('rows_count', $currentRowCount)
-                    ->first();
+        $csvFiles = File::glob(
+            $subDir . DIRECTORY_SEPARATOR . '*.csv'
+        );
 
-                $fileInserted = 0;
-                $fileUpdated = 0;
+        foreach ($csvFiles as $file) {
+            $fileHash = md5_file($file);
 
-                if (preg_match('/_Event1$/i', $subName)) {
-                    $res = $this->parseEvent1($file);
-                    $fileInserted = $res['inserted'];
-                    $fileUpdated = $res['updated'];
-                } elseif (preg_match('/_Event2$/i', $subName)) {
-                    $res = $this->parseEvent2($file);
-                    $fileInserted = $res['inserted'];
-                    $fileUpdated = $res['updated'];
-                } elseif (preg_match('/_Event3$/i', $subName)) {
-                    $res = $this->parseEvent3($file);
-                    $fileInserted = $res['inserted'];
-                    $fileUpdated = $res['updated'];
-                } elseif (preg_match('/_Event4$/i', $subName)) {
-                    $res = $this->parseEvent4($file);
-                    $fileInserted = $res['inserted'];
-                    $fileUpdated = $res['updated'];
-                }
-
-                $fileRows = $fileInserted + $fileUpdated;
-
-                if ($fileRows > 0) {
-                    $relativePath = str_replace($this->baseDir . DIRECTORY_SEPARATOR, '', $file);
-                    $destinationPath = storage_path('app' . DIRECTORY_SEPARATOR . 'mhs-reports' . DIRECTORY_SEPARATOR . 'processed' . DIRECTORY_SEPARATOR . $relativePath);
-
-                    File::ensureDirectoryExists(dirname($destinationPath));
-                    File::copy($file, $destinationPath);
-
-                    if ($existingRecord) {
-                        DB::table('bds_processed_files')
-                            ->where('id', $existingRecord->id)
-                            ->update([
-                                'file_path'   => $destinationPath,
-                                'file_hash'   => $fileHash,
-                                'rows_count'  => $existingRecord->rows_count + $fileRows,
-                                'file_mtime'  => date('Y-m-d H:i:s', filemtime($destinationPath)),
-                                'updated_at'  => now(),
-                            ]);
-                    } else {
-                        DB::table('bds_processed_files')->insert([
-                            'file_hash'   => $fileHash,
-                            'file_path'   => $destinationPath,
-                            'rows_count'  => $fileRows,
-                            'file_mtime'  => date('Y-m-d H:i:s', filemtime($destinationPath)),
-                            'created_at'  => now(),
-                            'updated_at'  => now(),
-                        ]);
-                    }
-                }
-
-                $insertedCount += $fileInserted;
-                $updatedCount += $fileUpdated;
-                $filesProcessed++;
+            if ($fileHash === false) {
+                Log::warning("Gagal menghitung hash file: {$file}");
+                continue;
             }
-        }
 
-        return ['files' => $filesProcessed, 'inserted' => $insertedCount, 'updated' => $updatedCount];
+            $currentRowCount = $this->countFileRows($file);
+
+            $relativePath = str_replace(
+                $this->baseDir . DIRECTORY_SEPARATOR,
+                '',
+                $file
+            );
+
+            $destinationPath = storage_path(
+                'app' . DIRECTORY_SEPARATOR .
+                'mhs-reports' . DIRECTORY_SEPARATOR .
+                'processed' . DIRECTORY_SEPARATOR .
+                $relativePath
+            );
+
+            // Identifikasi file berdasarkan path yang stabil.
+            $existingRecord = DB::table('bds_processed_files')
+                ->where('file_path', $destinationPath)
+                ->first();
+
+            // File tidak berubah: tidak perlu memproses ulang.
+            if (
+                $existingRecord &&
+                $existingRecord->file_hash === $fileHash &&
+                (int) $existingRecord->rows_count === $currentRowCount
+            ) {
+                continue;
+            }
+
+            $fileInserted = 0;
+            $fileUpdated = 0;
+
+            if (preg_match('/_Event1$/i', $subName)) {
+                $res = $this->parseEvent1($file);
+            } elseif (preg_match('/_Event2$/i', $subName)) {
+                $res = $this->parseEvent2($file);
+            } elseif (preg_match('/_Event3$/i', $subName)) {
+                $res = $this->parseEvent3($file);
+            } elseif (preg_match('/_Event4$/i', $subName)) {
+                $res = $this->parseEvent4($file);
+            } else {
+                continue;
+            }
+
+            $fileInserted = $res['inserted'];
+            $fileUpdated = $res['updated'];
+
+            // Salin file terbaru setelah parsing.
+            File::ensureDirectoryExists(dirname($destinationPath));
+
+            if (! File::copy($file, $destinationPath)) {
+                throw new Exception(
+                    "Gagal menyalin file ke: {$destinationPath}"
+                );
+            }
+
+            // Simpan jumlah baris aktual file, bukan jumlah perubahan DB.
+            $now = now();
+
+            DB::table('bds_processed_files')->updateOrInsert(
+                [
+                    'file_path' => $destinationPath,
+                ],
+                [
+                    'file_hash' => $fileHash,
+                    'rows_count' => $currentRowCount,
+                    'file_mtime' => date(
+                        'Y-m-d H:i:s',
+                        filemtime($destinationPath)
+                    ),
+                    'created_at' => $existingRecord
+                        ? $existingRecord->created_at
+                        : $now,
+                    'updated_at' => $now,
+                ]
+            );
+
+            $insertedCount += $fileInserted;
+            $updatedCount += $fileUpdated;
+            $filesProcessed++;
+        }
     }
+
+    return [
+        'files' => $filesProcessed,
+        'inserted' => $insertedCount,
+        'updated' => $updatedCount,
+    ];
+}
+
 
     /**
      * Helper untuk menghitung jumlah baris valid di dalam file CSV

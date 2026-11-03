@@ -38,7 +38,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->isSuperAdmin() || $this->isAdmin() || $this->isSupervisor() || $this->isOperator();
+        return $this->isSuperAdmin() || $this->isAdmin() || $this->isSupervisor() || $this->isOperator() || $this->isTechnician();
     }
 
     public function isTeamLeader(): bool
@@ -51,6 +51,11 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === 'operator' || $this->hasRole('operator');
     }
 
+    public function isTechnician(): bool
+    {
+        return $this->role === 'technician' || $this->hasRole('technician');
+    }
+    
     public function isSuperAdmin(): bool
     {
         if (in_array($this->role, ['operator', 'technician', 'unauthorized', 'requester'])) {

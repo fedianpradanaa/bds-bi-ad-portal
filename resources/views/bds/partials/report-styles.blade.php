@@ -116,8 +116,8 @@
 
     /* Authentic Table Grid */
     .doc-table-card {
-        border: 1px solid #d1d5db;
-        border-radius: 4px;
+        border: 1px solid #000000;
+        border-radius: 0 !important;
         overflow-x: auto;
         margin-top: 14px;
         margin-bottom: 16px;
@@ -130,17 +130,18 @@
         text-align: left;
         font-size: 11px;
         color: #000000;
+        border: 1px solid #000000;
     }
 
     table.doc-table thead th {
-        border-top: 1.5px solid #000000;
-        border-bottom: 1.5px solid #000000;
-        padding: 5px 6px;
+        border: 1px solid #d1d5db !important;
+        padding: 4px 6px;
         font-weight: 700;
         color: #000000;
-        background-color: #ffffff;
+        background-color: #e5e7eb !important;
         vertical-align: middle;
-        border-right: 1px solid #9ca3af;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
 
     table.doc-table thead th:last-child {
@@ -149,10 +150,10 @@
 
     table.doc-table tbody td {
         padding: 4px 6px;
-        border-bottom: 1px solid #e5e7eb;
+        border-bottom: 1px solid #d1d5db;
+        border-right: 1px solid #d1d5db;
         color: #000000;
         vertical-align: middle;
-        border-right: 1px solid #d1d5db;
     }
 
     table.doc-table tbody td:last-child {
@@ -244,7 +245,7 @@
         display: inline-block;
     }
 
-    /* Print Media Styles: Pure Document Output */
+    /* Print Media Styles: Garis Dibuat Tipis & Presisi */
     @media print {
         @page {
             size: A4 portrait;
@@ -265,63 +266,65 @@
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
-            padding: 2mm 4mm !important;
+            padding: 15px 20px !important;
             width: 100% !important;
             max-width: 100% !important;
             min-width: 0 !important;
-            min-height: calc(297mm - 12mm) !important;
             height: auto !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: space-between !important;
-            page-break-after: always;
-            break-after: page;
             box-sizing: border-box !important;
         }
 
-        .bds-paper-sheet:last-child {
-            page-break-after: avoid;
-            break-after: avoid;
+        /* Garis pembatas judul dibuat tipis (1px) */
+        .doc-divider-black {
+            border-bottom: 1px solid #000000 !important;
+            margin-top: 3px !important;
+            margin-bottom: 6px !important;
         }
 
-        /* Pengaturan Ukuran Logo Khusus Media Print */
+        /* Ukuran Logo Saat Print */
         .doc-bi-logo {
             height: 44px !important;
             width: auto !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
+        /* Garis kotak luar tabel tipis */
         .doc-table-card {
-            border: none !important;
+            border: 0.75px solid #000000 !important;
             overflow: visible !important;
-            margin-top: 4px !important;
-            margin-bottom: 4px !important;
+            margin-top: 10px !important;
+            margin-bottom: 10px !important;
         }
 
+        /* Garis tabel & sel dibuat tipis halus */
         table.doc-table {
-            border: 1px solid #000000 !important;
-            font-size: 9.5px !important;
+            border: 0.75px solid #000000 !important;
+            font-size: 10.5px !important;
             line-height: 1.25 !important;
         }
 
         table.doc-table th {
-            padding: 3px 4px !important;
+            padding: 3.5px 5px !important;
+            border: 0.75px solid #9ca3af !important;
+            background-color: #e5e7eb !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
-        table.doc-table td,
-        table.doc-table tr.subtotal-row td,
-        table.doc-table tfoot td,
-        table.doc-table tr.summary-total-row td {
-            padding: 2.5px 4px !important;
-        }
-
-        .doc-signature-block {
-            margin-top: 8px !important;
-            margin-bottom: 6px !important;
+        table.doc-table tbody td {
+            padding: 3.5px 5px !important;
+            border-bottom: 0.75px solid #9ca3af !important;
+            border-right: 0.75px solid #9ca3af !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
 
         .doc-meta-block {
-            font-size: 11px !important;
-            line-height: 1.35 !important;
+            font-size: 11.5px !important;
         }
 
         thead {
@@ -339,25 +342,9 @@
 
         .doc-sheet-footer {
             margin-top: auto !important;
-            padding-top: 6px !important;
+            padding-top: 10px !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-        }
-
-        .doc-footer-table {
-            min-width: 0 !important;
-            width: auto !important;
-        }
-
-        .doc-footer-label {
-            text-align: left !important;
-            padding-right: 8px !important;
-            white-space: nowrap !important;
-        }
-
-        .doc-footer-value {
-            text-align: left !important;
-            white-space: nowrap !important;
         }
     }
 </style>

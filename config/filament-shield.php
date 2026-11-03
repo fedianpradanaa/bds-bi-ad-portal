@@ -23,6 +23,7 @@ return [
         'slug' => 'shield/roles',
         'show_model_path' => true,
         'cluster' => null,
+        'navigation_icon' => 'heroicon-o-key', // Gunakan ikon kunci atau gembok agar unik
         'tabs' => [
             'pages' => true,
             'widgets' => true,

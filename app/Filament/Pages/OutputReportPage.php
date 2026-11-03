@@ -21,9 +21,9 @@ class OutputReportPage extends Page
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
-    protected static ?string $navigationLabel = 'Output Report';
+    protected static ?string $navigationLabel = 'Briquetting Report';
 
-    protected static ?string $title = 'Output Report';
+    protected static ?string $title = 'Briquetting Report';
 
     protected static UnitEnum|string|null $navigationGroup = 'Reports & Operations';
 
@@ -93,8 +93,10 @@ class OutputReportPage extends Page
             return;
         }
 
-        $defaultTl = User::where('is_team_leader', true)->first()
-            ?? User::where('role', 'operator')->first();
+        // Ambil user pertama yang berstatus team leader atau ber-role operator
+        $defaultTl = User::where('is_team_leader', true)
+            ->orWhere('role', 'operator')
+            ->first();
 
         if ($defaultTl) {
             $this->selectedTeamLeaderId = $defaultTl->id;
@@ -184,12 +186,9 @@ class OutputReportPage extends Page
      */
     public function getTeamLeadersProperty(): Collection
     {
-        $teamLeaders = User::where('is_team_leader', true)->orderBy('name')->get();
-        if ($teamLeaders->isNotEmpty()) {
-            return $teamLeaders;
-        }
-
-        return User::where('role', 'operator')
+        // Menggabungkan user yang berstatus team leader ATAU ber-role operator
+        return User::where('is_team_leader', true)
+            ->orWhere('role', 'operator')
             ->orderBy('name')
             ->get();
     }
@@ -231,8 +230,9 @@ class OutputReportPage extends Page
             }
         }
 
-        $defaultTl = User::where('is_team_leader', true)->first()
-            ?? User::where('role', 'operator')->first();
+        $defaultTl = User::where('is_team_leader', true)
+            ->orWhere('role', 'operator')
+            ->first();
 
         return $defaultTl?->name ?? '-';
     }
@@ -242,12 +242,13 @@ class OutputReportPage extends Page
         if ($this->selectedTeamLeaderId) {
             $tl = User::find($this->selectedTeamLeaderId);
             if ($tl) {
-                return $tl->nip ?? $tl->username ?? '-';
+                return $tl->name;
             }
         }
 
-        $defaultTl = User::where('is_team_leader', true)->first()
-            ?? User::where('role', 'operator')->first();
+        $defaultTl = User::where('is_team_leader', true)
+            ->orWhere('role', 'operator')
+            ->first();
 
         return $defaultTl?->nip ?? $defaultTl?->username ?? '-';
     }

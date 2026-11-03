@@ -38,14 +38,22 @@ class AuditLogResource extends Resource
     {
         $user = Auth::user();
 
-        return (bool) ($user && ! $user->isOperator());
+        return (bool) (
+            $user
+            && ! $user->isOperator()
+            && ! $user->isTechnician()
+        );
     }
 
     public static function canViewAny(): bool
     {
         $user = Auth::user();
 
-        return (bool) ($user && ! $user->isOperator());
+        return (bool) (
+            $user
+            && ! $user->isOperator()
+            && ! $user->isTechnician()
+        );
     }
 
     public static function canCreate(): bool

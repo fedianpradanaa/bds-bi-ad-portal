@@ -98,6 +98,7 @@ class Login extends BaseLogin
                 $isSupervisor = false;
                 $isAdmin = false;
                 $isOperator = false;
+                $isTechnician = false;
                 foreach ($memberOf as $groupDn) {
                     if (stripos($groupDn, 'BDS_Supervisor') !== false) {
                         $isSupervisor = true;
@@ -108,18 +109,21 @@ class Login extends BaseLogin
                     if (stripos($groupDn, 'BDS_Operator') !== false) {
                         $isOperator = true;
                     }
+                    if (stripos($groupDn, 'BDS_Technician') !== false) {
+                        $isTechnician = true;
+                    }
                 }
 
-                // Strictly deny login if user is not in BDS_Supervisor, BDS_Admin, or BDS_Operator
-                if (! $isSupervisor && ! $isAdmin && ! $isOperator) {
-                    Log::warning("[AD-AUTH] Access Denied: User '{$upn}' is not in BDS_Supervisor, BDS_Admin, or BDS_Operator groups.");
+                // Strictly deny login if user is not in BDS_Supervisor, BDS_Admin, BDS_Operator, or BDS_Technician
+                if (! $isSupervisor && ! $isAdmin && ! $isOperator && ! $isTechnician) {
+                    Log::warning("[AD-AUTH] Access Denied: User '{$upn}' is not in authorized BDS groups.");
                     throw ValidationException::withMessages([
-                        'data.login' => 'Access Denied: Only Supervisor, Admin, and Operator roles are authorized to access the BDS Access Portal.',
+                        'data.login' => 'Access Denied: Only Supervisor, Admin, Operator, and Technician roles are authorized to access the BDS Access Portal.',
                     ]);
                 }
 
                 // Provision or update local user record
-                $roleName = $isSupervisor ? 'supervisor' : ($isAdmin ? 'admin' : 'operator');
+                $roleName = $isSupervisor ? 'supervisor' : ($isAdmin ? 'admin' : ($isOperator ? 'operator' : 'technician'));
                 $user = User::updateOrCreate(
                     ['username' => strtolower($samAccount)],
                     [
@@ -148,15 +152,15 @@ class Login extends BaseLogin
             }
         }
 
-        // 2. Local Database Authentication Fallback (Supports 'admin', 'supervisor', 'operator', or email)
+        // 2. Local Database Authentication Fallback
         $localUser = User::where('username', $loginInput)
             ->orWhere('email', $loginInput)
             ->first();
 
         if ($localUser && Hash::check($password, $localUser->password)) {
-            if (! $localUser->isSuperAdmin() && ! $localUser->isAdmin() && ! $localUser->isSupervisor() && ! $localUser->isOperator()) {
+            if (! $localUser->isSuperAdmin() && ! $localUser->isAdmin() && ! $localUser->isSupervisor() && ! $localUser->isOperator() && ! $localUser->isTechnician()) {
                 throw ValidationException::withMessages([
-                    'data.login' => 'Access Denied: Only Supervisor, Admin, Superadmin, and Operator accounts are authorized to access the BDS Access Portal.',
+                    'data.login' => 'Access Denied: Only Supervisor, Admin, Superadmin, Operator, and Technician accounts are authorized to access the BDS Access Portal.',
                 ]);
             }
 

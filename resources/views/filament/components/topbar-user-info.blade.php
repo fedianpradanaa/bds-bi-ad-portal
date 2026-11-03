@@ -8,6 +8,7 @@
         $user->isSuperAdmin() => 'Super Administrator',
         (bool) $user->is_team_leader => 'Team Leader',
         $user->role === 'operator' => 'Operator',
+        $user->isTechnician() => 'Technician',
         $user->role === 'supervisor' => 'Supervisor',
         $user->role === 'admin' => 'Admin',
         default => ucfirst($user->role ?? 'User'),

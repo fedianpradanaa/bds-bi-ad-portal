@@ -3,11 +3,15 @@
         $formatted = number_format((float)($val ?? 0), 2, ',', '.');
         return str_ends_with($formatted, ',00') ? substr($formatted, 0, -3) : $formatted;
     };
+    $timeframeDisplay = $reportData['timeframe_display'] ?? '';
+    $timeframeParts = explode(' - ', $timeframeDisplay, 2);
+    $isSingleDayTimeframe = count($timeframeParts) === 2
+        && substr($timeframeParts[0], 0, 10) === substr($timeframeParts[1], 0, 10);
 @endphp
 
 @if ($hasData && $reportData)
     <div class="bds-paper-sheet">
-        {{-- Header Top with BI Logo matching BDS Report --}}
+        {{-- Header Top with BI Logo matching Production Report --}}
         <div class="doc-header-top">
             <img src="{{ asset('images/bank_indonesia_logo.png') }}" alt="Bank Indonesia" class="doc-bi-logo">
         </div>
@@ -37,8 +41,10 @@
             </div>
 
             <div class="eckelmann-timeframe-row">
-                <div class="eckelmann-timeframe-label">Requested timeframe</div>
-                <div>{{ $reportData['timeframe_display'] }}</div>
+                <div class="eckelmann-timeframe-label">
+                    Requested timeframe{{ $isSingleDayTimeframe ? ' (1 day)' : '' }}
+                </div>
+                <div>{{ $timeframeDisplay }}</div>
             </div>
 
             <hr class="eckelmann-divider-black">
@@ -69,76 +75,63 @@
 
             <hr class="eckelmann-divider-black">
 
-            {{-- Press 1 --}}
-            <div class="eckelmann-press-block">
-                <div class="eckelmann-press-title"><u>Press 1:</u></div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
-                    <div>{{ $fmtNum($reportData['press_1']['weight_kg'] ?? 0) }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Duration (hh:mm:ss):</div>
-                    <div>{{ $reportData['press_1']['duration'] }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Throughput (kg/h):</div>
-                    <div>{{ $fmtNum($reportData['press_1']['throughput_kg_h'] ?? 0) }}</div>
-                </div>
+            <div class="eckelmann-total-header">
+                Output Harian ({{ $reportData['raw_date'] ?? $selectedDate ?? '' }})
             </div>
-
-            {{-- Press 2 --}}
-            <div class="eckelmann-press-block">
-                <div class="eckelmann-press-title"><u>Press 2:</u></div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
-                    <div>{{ $fmtNum($reportData['press_2']['weight_kg'] ?? 0) }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Duration (hh:mm:ss):</div>
-                    <div>{{ $reportData['press_2']['duration'] }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Throughput (kg/h):</div>
-                    <div>{{ $fmtNum($reportData['press_2']['throughput_kg_h'] ?? 0) }}</div>
-                </div>
-            </div>
-
-            <div class="eckelmann-total-header">Total</div>
             <hr class="eckelmann-divider-black">
 
-            {{-- Total Press 1 (Menggunakan data kumulatif dari service) --}}
-            <div class="eckelmann-press-block">
-                <div class="eckelmann-press-title"><u>Press 1:</u></div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
-                    <div>{{ $fmtNum($reportData['total']['press_1']['weight_kg'] ?? 0) }}</div>
+            @foreach ([1, 2] as $pressNumber)
+                @php
+                    $pressKey = 'press_' . $pressNumber;
+                    $pressData = $reportData[$pressKey] ?? [];
+                @endphp
+                <div class="eckelmann-press-block">
+                    <div class="eckelmann-press-title"><u>Press {{ $pressNumber }}:</u></div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
+                        <div>{{ $fmtNum($pressData['weight_kg'] ?? 0) }}</div>
+                    </div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Briquettes Count:</div>
+                        <div>{{ number_format($pressData['briquettes_count'] ?? 0, 0, ',', '.') }}</div>
+                    </div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Duration (hh:mm:ss):</div>
+                        <div>{{ $pressData['duration'] ?? '00:00:00' }}</div>
+                    </div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Throughput (kg/h):</div>
+                        <div>{{ $fmtNum($pressData['throughput_kg_h'] ?? 0) }}</div>
+                    </div>
                 </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Count:</div>
-                    <div>{{ number_format($reportData['total']['press_1']['count'] ?? 0, 0, ',', '.') }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Weight of Briquette (g):</div>
-                    <div>{{ $fmtNum($reportData['total']['press_1']['weight_per_briquette_g'] ?? 1550) }}</div>
-                </div>
-            </div>
+            @endforeach
 
-            {{-- Total Press 2 (Menggunakan data kumulatif dari service) --}}
-            <div class="eckelmann-press-block">
-                <div class="eckelmann-press-title"><u>Press 2:</u></div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
-                    <div>{{ $fmtNum($reportData['total']['press_2']['weight_kg'] ?? 0) }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Briquettes Count:</div>
-                    <div>{{ number_format($reportData['total']['press_2']['count'] ?? 0, 0, ',', '.') }}</div>
-                </div>
-                <div class="eckelmann-press-row">
-                    <div class="eckelmann-press-label">Weight of Briquette (g):</div>
-                    <div>{{ $fmtNum($reportData['total']['press_2']['weight_per_briquette_g'] ?? 1550) }}</div>
-                </div>
+            <div class="eckelmann-total-header">
+                Akumulasi Output (sampai {{ $reportData['raw_date'] ?? $selectedDate ?? '' }})
             </div>
+            <hr class="eckelmann-divider-black">
+
+            @foreach ([1, 2] as $pressNumber)
+                @php
+                    $pressKey = 'press_' . $pressNumber;
+                    $totalData = $reportData['total'][$pressKey] ?? [];
+                @endphp
+                <div class="eckelmann-press-block">
+                    <div class="eckelmann-press-title"><u>Press {{ $pressNumber }}:</u></div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Briquettes Weight (kg):</div>
+                        <div>{{ $fmtNum($totalData['weight_kg'] ?? 0) }}</div>
+                    </div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Briquettes Count:</div>
+                        <div>{{ number_format($totalData['count'] ?? 0, 0, ',', '.') }}</div>
+                    </div>
+                    <div class="eckelmann-press-row">
+                        <div class="eckelmann-press-label">Weight of Briquette (g):</div>
+                        <div>{{ $fmtNum($totalData['weight_per_briquette_g'] ?? 1550) }}</div>
+                    </div>
+                </div>
+            @endforeach
         </div>
 
         {{-- Bottom Section pinned to the bottom of the page --}}
@@ -175,7 +168,7 @@
                 </div>
             </div>
 
-            {{-- Sheet Footer matching BDS Report --}}
+            {{-- Sheet Footer matching Production Report --}}
             <div class="doc-sheet-footer" style="padding-top: 2px;">
                 <div class="doc-sheet-footer-inner">
                     <table class="doc-footer-table">
